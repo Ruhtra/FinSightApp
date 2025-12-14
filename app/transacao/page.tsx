@@ -26,6 +26,7 @@ import {
   Calendar,
   CreditCard,
   Tag,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,11 +49,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useTransactions } from "@/hooks/useTransactions";
 
 // Tipos
 interface Transaction {
   id: string;
-  tipo: "entrada" | "saida"; // New field for income/expense type
+  tipo: "entrada" | "saida";
   valor: number;
   data: string;
   descricao: string;
@@ -62,7 +64,7 @@ interface Transaction {
   parcelaAtual?: number;
   totalParcelas?: number;
   recorrente: boolean;
-  origem?: string; // New field for income source
+  origem?: string;
 }
 
 interface TransactionFormData {
@@ -76,7 +78,7 @@ interface TransactionFormData {
   totalParcelas: string;
   parcelasPagas: string;
   recorrente: boolean;
-  origem: string; // For income transactions
+  origem: string;
 }
 
 interface Filters {
@@ -86,314 +88,6 @@ interface Filters {
   parcelado: boolean | null;
   busca: string;
 }
-
-const mockTransactions: Transaction[] = [
-  // Novembro 2025 - ENTRADAS
-  {
-    id: "e1",
-    tipo: "entrada",
-    valor: 5800.0,
-    data: "2025-11-05",
-    descricao: "Salário Novembro",
-    categoria: "salario",
-    tipoPagamento: "transferencia",
-    parcelada: false,
-    recorrente: true,
-    origem: "Trabalho 1",
-  },
-  {
-    id: "e2",
-    tipo: "entrada",
-    valor: 1200.0,
-    data: "2025-11-10",
-    descricao: "Freelance Design",
-    categoria: "freelance",
-    tipoPagamento: "transferencia",
-    parcelada: false,
-    recorrente: false,
-    origem: "Trabalho 2",
-  },
-  // Novembro 2025 - SAÍDAS
-  {
-    id: "1",
-    tipo: "saida",
-    valor: 489.0,
-    data: "2025-11-28",
-    descricao: "Supermercado Extra",
-    categoria: "alimentacao",
-    tipoPagamento: "cartao",
-    parcelada: false,
-    recorrente: false,
-  },
-  {
-    id: "2",
-    tipo: "saida",
-    valor: 55.9,
-    data: "2025-11-27",
-    descricao: "Netflix",
-    categoria: "lazer",
-    tipoPagamento: "recorrente",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "3",
-    tipo: "saida",
-    valor: 3600.0,
-    data: "2025-11-25",
-    descricao: "Notebook Dell",
-    categoria: "outros",
-    tipoPagamento: "cartao",
-    parcelada: true,
-    parcelaAtual: 3,
-    totalParcelas: 12,
-    recorrente: false,
-  },
-  {
-    id: "4",
-    tipo: "saida",
-    valor: 149.0,
-    data: "2025-11-22",
-    descricao: "Academia SmartFit",
-    categoria: "saude",
-    tipoPagamento: "recorrente",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "5",
-    tipo: "saida",
-    valor: 78.5,
-    data: "2025-11-20",
-    descricao: "iFood - Pizza",
-    categoria: "alimentacao",
-    tipoPagamento: "cartao",
-    parcelada: false,
-    recorrente: false,
-  },
-  {
-    id: "6",
-    tipo: "saida",
-    valor: 250.0,
-    data: "2025-11-18",
-    descricao: "Uber mensal",
-    categoria: "transporte",
-    tipoPagamento: "cartao",
-    parcelada: false,
-    recorrente: false,
-  },
-  {
-    id: "7",
-    tipo: "saida",
-    valor: 1350.0,
-    data: "2025-11-05",
-    descricao: "Aluguel",
-    categoria: "moradia",
-    tipoPagamento: "fixo",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "8",
-    tipo: "saida",
-    valor: 42.0,
-    data: "2025-11-15",
-    descricao: "Burger King",
-    categoria: "alimentacao",
-    tipoPagamento: "cartao",
-    parcelada: false,
-    recorrente: false,
-  },
-  {
-    id: "9",
-    tipo: "saida",
-    valor: 34.9,
-    data: "2025-11-10",
-    descricao: "Spotify Premium",
-    categoria: "lazer",
-    tipoPagamento: "recorrente",
-    parcelada: false,
-    recorrente: true,
-  },
-  // Outubro 2025 - ENTRADAS
-  {
-    id: "e3",
-    tipo: "entrada",
-    valor: 5800.0,
-    data: "2025-10-05",
-    descricao: "Salário Outubro",
-    categoria: "salario",
-    tipoPagamento: "transferencia",
-    parcelada: false,
-    recorrente: true,
-    origem: "Trabalho 1",
-  },
-  {
-    id: "e4",
-    tipo: "entrada",
-    valor: 850.0,
-    data: "2025-10-15",
-    descricao: "Consultoria TI",
-    categoria: "freelance",
-    tipoPagamento: "transferencia",
-    parcelada: false,
-    recorrente: false,
-    origem: "Trabalho 2",
-  },
-  // Outubro 2025 - SAÍDAS
-  {
-    id: "10",
-    tipo: "saida",
-    valor: 39.9,
-    data: "2025-10-28",
-    descricao: "Amazon Prime",
-    categoria: "lazer",
-    tipoPagamento: "recorrente",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "11",
-    tipo: "saida",
-    valor: 520.0,
-    data: "2025-10-20",
-    descricao: "Mercado Atacadão",
-    categoria: "alimentacao",
-    tipoPagamento: "cartao",
-    parcelada: false,
-    recorrente: false,
-  },
-  {
-    id: "12",
-    tipo: "saida",
-    valor: 1350.0,
-    data: "2025-10-05",
-    descricao: "Aluguel",
-    categoria: "moradia",
-    tipoPagamento: "fixo",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "13",
-    tipo: "saida",
-    valor: 189.0,
-    data: "2025-10-15",
-    descricao: "Conta de Luz",
-    categoria: "moradia",
-    tipoPagamento: "boleto",
-    parcelada: false,
-    recorrente: false,
-  },
-  // Dezembro 2025 - ENTRADAS
-  {
-    id: "e5",
-    tipo: "entrada",
-    valor: 6200.0,
-    data: "2025-12-05",
-    descricao: "Salário Dezembro + Bônus",
-    categoria: "salario",
-    tipoPagamento: "transferencia",
-    parcelada: false,
-    recorrente: false,
-    origem: "Trabalho 1",
-  },
-  // Agosto 2025 (mês com maior gasto - referência 100%)
-  {
-    id: "25",
-    tipo: "saida",
-    valor: 4500.0,
-    data: "2025-08-15",
-    descricao: "Viagem de Férias",
-    categoria: "lazer",
-    tipoPagamento: "cartao",
-    parcelada: true,
-    parcelaAtual: 1,
-    totalParcelas: 6,
-    recorrente: false,
-  },
-  {
-    id: "26",
-    tipo: "saida",
-    valor: 1350.0,
-    data: "2025-08-05",
-    descricao: "Aluguel",
-    categoria: "moradia",
-    tipoPagamento: "fixo",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "27",
-    tipo: "saida",
-    valor: 890.0,
-    data: "2025-08-20",
-    descricao: "Ar Condicionado",
-    categoria: "outros",
-    tipoPagamento: "cartao",
-    parcelada: true,
-    parcelaAtual: 2,
-    totalParcelas: 4,
-    recorrente: false,
-  },
-  // Dezembro 2025 (projeção futura)
-  {
-    id: "20",
-    tipo: "saida",
-    valor: 1350.0,
-    data: "2025-12-05",
-    descricao: "Aluguel",
-    categoria: "moradia",
-    tipoPagamento: "fixo",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "21",
-    tipo: "saida",
-    valor: 55.9,
-    data: "2025-12-15",
-    descricao: "Netflix",
-    categoria: "lazer",
-    tipoPagamento: "recorrente",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "22",
-    tipo: "saida",
-    valor: 149.0,
-    data: "2025-12-10",
-    descricao: "Academia SmartFit",
-    categoria: "saude",
-    tipoPagamento: "recorrente",
-    parcelada: false,
-    recorrente: true,
-  },
-  // Janeiro 2026 (projeção futura)
-  {
-    id: "23",
-    tipo: "saida",
-    valor: 1350.0,
-    data: "2026-01-05",
-    descricao: "Aluguel",
-    categoria: "moradia",
-    tipoPagamento: "fixo",
-    parcelada: false,
-    recorrente: true,
-  },
-  {
-    id: "24",
-    tipo: "saida",
-    valor: 55.9,
-    data: "2026-01-15",
-    descricao: "Netflix",
-    categoria: "lazer",
-    tipoPagamento: "recorrente",
-    parcelada: false,
-    recorrente: true,
-  },
-];
 
 const categoriaIcons: Record<string, React.ElementType> = {
   alimentacao: Utensils,
@@ -441,33 +135,52 @@ const tipoLabels: Record<string, string> = {
   transferencia: "Transferência",
 };
 
+// Função para converter dados da API para o formato do frontend
+function convertApiTransactionToFrontend(apiTransaction: any): Transaction {
+  return {
+    id: apiTransaction.id,
+    tipo: apiTransaction.tipo.toLowerCase() as "entrada" | "saida",
+    valor: apiTransaction.valor,
+    data: apiTransaction.data.split("T")[0],
+    descricao: apiTransaction.descricao,
+    categoria: apiTransaction.categoria.toLowerCase(),
+    tipoPagamento: apiTransaction.tipoPagamento.toLowerCase(),
+    parcelada: apiTransaction.parcelada,
+    parcelaAtual: apiTransaction.parcelaAtual || undefined,
+    totalParcelas: apiTransaction.totalParcelas || undefined,
+    recorrente: apiTransaction.recorrente,
+    origem: apiTransaction.origem || undefined,
+  };
+}
+
 export default function TransacaoPage() {
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const hasAppliedFilters = useRef(false);
 
-  // Changed currentMonth to a Date object for easier manipulation
+  // Estado do mês atual
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  // Renamed sheetOpen to isNewTransactionOpen for clarity
   const [isNewTransactionOpen, setIsNewTransactionOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false); // Renamed from filterOpen
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<string | null>(
     null
-  ); // Store ID of transaction being edited
+  );
   const [detailViewOpen, setDetailViewOpen] = useState(false);
   const [selectedTransaction, setSelectedTransaction] =
     useState<Transaction | null>(null);
 
+  // Filtros
   const [filters, setFilters] = useState<Filters>({
-    tipo: "todos", // Default to "todos" (all)
-    categoria: "todas", // Default to "todas" (all)
+    tipo: "todos",
+    categoria: "todas",
     recorrente: null,
     parcelado: null,
     busca: "",
   });
 
+  // Formulário
   const [formData, setFormData] = useState<TransactionFormData>({
-    tipo: "saida", // Default to expense
+    tipo: "saida",
     valor: "",
     dataDaCompra: "",
     descricao: "",
@@ -475,10 +188,29 @@ export default function TransacaoPage() {
     tipoPagamento: "",
     parcelada: false,
     totalParcelas: "",
-    parcelasPagas: "0", // Initialize parcelasPagas
+    parcelasPagas: "0",
     recorrente: false,
-    origem: "", // For income transactions
+    origem: "",
   });
+
+  // Usar o hook de transações
+  const {
+    transactions: transacoesDaAPI,
+    isLoading,
+    isError,
+    error,
+    summary,
+    refetch,
+    isEmpty,
+  } = useTransactions({
+    mes: currentMonth.getMonth() + 1,
+    ano: currentMonth.getFullYear(),
+  });
+
+  // Converter transações da API para o formato do frontend
+  const transacoesFormatadas = useMemo(() => {
+    return transacoesDaAPI.map(convertApiTransactionToFrontend);
+  }, [transacoesDaAPI]);
 
   // Refactored useEffect to use hasAppliedFilters ref
   useEffect(() => {
@@ -511,23 +243,23 @@ export default function TransacaoPage() {
     }
   }, [searchParams]);
 
-  // Calcular gasto por mês para todas as transações (referência global)
+  // Calcular gasto por mês para o gráfico
   const gastosPorMes = useMemo(() => {
     const gastos: Record<string, number> = {};
-    mockTransactions.forEach((t) => {
+    transacoesFormatadas.forEach((t) => {
       const date = new Date(t.data);
       const key = `${date.getFullYear()}-${date.getMonth()}`;
-      // Only consider expenses for the graph
       if (t.tipo === "saida") {
         gastos[key] = (gastos[key] || 0) + t.valor;
       }
     });
     return gastos;
-  }, []); // Removed transactions from dependency array as we are using mockTransactions
+  }, [transacoesFormatadas]);
 
   // Máximo global de gastos (referência 100%)
   const maxGasto = useMemo(() => {
-    return Math.max(...Object.values(gastosPorMes), 1);
+    const valores = Object.values(gastosPorMes);
+    return valores.length > 0 ? Math.max(...valores, 1) : 1;
   }, [gastosPorMes]);
 
   // Meses visíveis (2 anteriores, atual, 2 seguintes)
@@ -557,7 +289,7 @@ export default function TransacaoPage() {
 
   // Filtrar transações do mês atual
   const transacoesFiltradas = useMemo(() => {
-    return mockTransactions.filter((t) => {
+    return transacoesFormatadas.filter((t) => {
       const transactionDate = new Date(t.data);
       const isSameMonth =
         transactionDate.getMonth() === currentMonth.getMonth() &&
@@ -584,11 +316,13 @@ export default function TransacaoPage() {
 
       return true;
     });
-  }, [currentMonth, filters]); // Removed transactions from dependency array as we are using mockTransactions
+  }, [transacoesFormatadas, currentMonth, filters]);
 
-  const totalMensal = transacoesFiltradas.reduce((acc, t) => {
-    return t.tipo === "entrada" ? acc + t.valor : acc - t.valor;
-  }, 0);
+  const totalMensal = useMemo(() => {
+    return transacoesFiltradas.reduce((acc, t) => {
+      return t.tipo === "entrada" ? acc + t.valor : acc - t.valor;
+    }, 0);
+  }, [transacoesFiltradas]);
 
   const navigateMonth = (direction: number) => {
     setCurrentMonth((prev) => {
@@ -624,20 +358,6 @@ export default function TransacaoPage() {
     formData.parcelada && Number(formData.totalParcelas) > 0
       ? Number(formData.valor) / Number(formData.totalParcelas)
       : 0;
-  const dataFinalEstimada = useMemo(() => {
-    if (
-      !formData.parcelada ||
-      !formData.dataDaCompra ||
-      !formData.totalParcelas
-    )
-      return null;
-    const date = new Date(formData.dataDaCompra);
-    date.setMonth(date.getMonth() + Number(formData.totalParcelas));
-    return date.toLocaleDateString("pt-BR", {
-      month: "2-digit",
-      year: "2-digit",
-    });
-  }, [formData.parcelada, formData.dataDaCompra, formData.totalParcelas]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -650,55 +370,11 @@ export default function TransacaoPage() {
       return;
     }
 
-    if (editingTransaction) {
-      // Update existing transaction
-      const updatedTransaction: Transaction = {
-        ...mockTransactions.find((t) => t.id === editingTransaction)!, // Find the existing transaction
-        tipo: formData.tipo,
-        valor: Number(formData.valor),
-        data: formData.dataDaCompra,
-        descricao: formData.descricao,
-        categoria: formData.tipo === "saida" ? formData.categoria : "",
-        tipoPagamento: formData.tipoPagamento,
-        parcelada: formData.parcelada,
-        parcelaAtual: formData.parcelada ? parcelaAtual : undefined,
-        totalParcelas: formData.parcelada
-          ? Number(formData.totalParcelas)
-          : undefined,
-        recorrente: formData.recorrente,
-        origem: formData.tipo === "entrada" ? formData.origem : undefined,
-      };
-      // In real app, update in database/state
-      console.log("[v0] Updated transaction:", updatedTransaction);
-      // Update mockTransactions (for demonstration purposes)
-      const index = mockTransactions.findIndex(
-        (t) => t.id === editingTransaction
-      );
-      if (index !== -1) {
-        mockTransactions[index] = updatedTransaction;
-      }
-    } else {
-      // Create new transaction
-      const newTransaction: Transaction = {
-        id: Date.now().toString(),
-        tipo: formData.tipo,
-        valor: Number(formData.valor),
-        data: formData.dataDaCompra,
-        descricao: formData.descricao,
-        categoria: formData.tipo === "saida" ? formData.categoria : "",
-        tipoPagamento: formData.tipoPagamento,
-        parcelada: formData.parcelada,
-        parcelaAtual: formData.parcelada ? parcelaAtual : undefined,
-        totalParcelas: formData.parcelada
-          ? Number(formData.totalParcelas)
-          : undefined,
-        recorrente: formData.recorrente,
-        origem: formData.tipo === "entrada" ? formData.origem : undefined,
-      };
-      // In real app, save to database/state
-      console.log("[v0] Created new transaction:", newTransaction);
-      mockTransactions.push(newTransaction); // Add to mockTransactions for demonstration
-    }
+    console.log("[v0] Transaction submitted:", formData);
+
+    // TODO: Implementar chamada à API para criar/atualizar transação
+    // Após sucesso, refetch as transações
+    refetch();
 
     setFormData({
       tipo: "saida",
@@ -714,7 +390,7 @@ export default function TransacaoPage() {
       origem: "",
     });
     setEditingTransaction(null);
-    setIsNewTransactionOpen(false); // Close the sheet
+    setIsNewTransactionOpen(false);
   };
 
   const clearFilters = () => {
@@ -725,7 +401,6 @@ export default function TransacaoPage() {
       parcelado: null,
       busca: "",
     });
-    // Clear URL search params as well
     window.history.replaceState(null, "", window.location.pathname);
   };
 
@@ -761,7 +436,7 @@ export default function TransacaoPage() {
       totalParcelas: selectedTransaction.totalParcelas?.toString() || "",
       parcelasPagas: selectedTransaction.parcelaAtual
         ? (selectedTransaction.parcelaAtual - 1).toString()
-        : "0", // Ensure it's always a string, default to "0"
+        : "0",
       recorrente: selectedTransaction.recorrente,
       origem: selectedTransaction.origem || "",
     });
@@ -770,6 +445,505 @@ export default function TransacaoPage() {
     setIsNewTransactionOpen(true);
   };
 
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="h-svh flex flex-col items-center justify-center bg-background">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm font-semibold text-foreground/70">
+            Carregando transações...
+          </p>
+          <p className="text-xs text-foreground/40 mt-1">
+            Buscando suas transações do mês
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (isError) {
+    return (
+      <div className="h-svh flex flex-col items-center justify-center bg-background">
+        <div className="text-center max-w-md p-6">
+          <div className="w-16 h-16 rounded-full bg-rose-500/10 flex items-center justify-center mx-auto mb-4">
+            <X className="w-8 h-8 text-rose-400" />
+          </div>
+          <h3 className="text-lg font-semibold text-foreground mb-2">
+            Erro ao carregar transações
+          </h3>
+          <p className="text-sm text-foreground/60 mb-4">
+            {error?.message || "Ocorreu um erro inesperado"}
+          </p>
+          <Button
+            onClick={() => refetch()}
+            className="bg-gradient-to-r from-cyan-500 to-purple-500"
+          >
+            <Repeat className="w-4 h-4 mr-2" />
+            Tentar novamente
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // No data state
+  if (isEmpty) {
+    return (
+      <div className="h-svh overflow-hidden bg-background flex flex-col">
+        {/* Background effects */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-32 -right-32 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl" />
+          <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl" />
+        </div>
+
+        <div className="relative z-10 flex flex-col h-full">
+          {/* HEADER */}
+          <div className="h-11 flex items-center justify-between px-3 border-b border-foreground/10 shrink-0">
+            <h1 className="text-xs font-bold bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent">
+              TRANSAÇÕES
+            </h1>
+
+            <Sheet
+              open={isNewTransactionOpen}
+              onOpenChange={(open) => {
+                setIsNewTransactionOpen(open);
+                if (!open) {
+                  setEditingTransaction(null);
+                  setFormData({
+                    tipo: "saida",
+                    valor: "",
+                    dataDaCompra: "",
+                    descricao: "",
+                    categoria: "",
+                    tipoPagamento: "",
+                    parcelada: false,
+                    totalParcelas: "",
+                    parcelasPagas: "0",
+                    recorrente: false,
+                    origem: "",
+                  });
+                }
+              }}
+            >
+              <SheetTrigger asChild>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs bg-gradient-to-r from-cyan-500 to-purple-500 gap-1 px-2"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Nova transação
+                </Button>
+              </SheetTrigger>
+              <SheetContent
+                side={isMobile ? "bottom" : "right"}
+                className={`${
+                  isMobile ? "h-[90vh]" : "h-full"
+                } bg-background border-t border-foreground/10 flex flex-col p-0`}
+              >
+                {/* Formulário mantido igual */}
+                <SheetHeader className="px-3 py-3 border-b border-foreground/10 shrink-0">
+                  <SheetTitle className="text-sm font-bold">
+                    {editingTransaction ? "Editar Transação" : "Nova Transação"}
+                  </SheetTitle>
+                </SheetHeader>
+                <div className="flex-1 overflow-y-auto px-3 py-3">
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2 mb-3">
+                      <Button
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, tipo: "saida" }))
+                        }
+                        className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${
+                          formData.tipo === "saida"
+                            ? "bg-gradient-to-br from-rose-500/20 to-red-500/10 border-rose-500/50"
+                            : "bg-foreground/[0.02] border-foreground/5"
+                        }`}
+                      >
+                        <ArrowDownCircle
+                          className={`w-5 h-5 ${
+                            formData.tipo === "saida"
+                              ? "text-rose-400"
+                              : "text-foreground/40"
+                          }`}
+                        />
+                        <span
+                          className={`text-sm font-semibold ${
+                            formData.tipo === "saida"
+                              ? "text-rose-400"
+                              : "text-foreground/60"
+                          }`}
+                        >
+                          Saída
+                        </span>
+                      </Button>
+
+                      <Button
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, tipo: "entrada" }))
+                        }
+                        className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${
+                          formData.tipo === "entrada"
+                            ? "bg-gradient-to-br from-emerald-500/20 to-green-500/10 border-emerald-500/50"
+                            : "bg-foreground/[0.02] border-foreground/5"
+                        }`}
+                      >
+                        <ArrowUpCircle
+                          className={`w-5 h-5 ${
+                            formData.tipo === "entrada"
+                              ? "text-emerald-400"
+                              : "text-foreground/40"
+                          }`}
+                        />
+                        <span
+                          className={`text-sm font-semibold ${
+                            formData.tipo === "entrada"
+                              ? "text-emerald-400"
+                              : "text-foreground/60"
+                          }`}
+                        >
+                          Entrada
+                        </span>
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] font-semibold text-foreground/60">
+                          Valor
+                        </Label>
+                        <div className="flex items-center gap-1">
+                          <span
+                            className={`text-sm font-semibold ${
+                              formData.tipo === "entrada"
+                                ? "text-emerald-400"
+                                : "text-cyan-400"
+                            }`}
+                          >
+                            R$
+                          </span>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={formData.valor}
+                            onChange={(e) =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                valor: e.target.value,
+                              }))
+                            }
+                            placeholder="0,00"
+                            className="h-7 text-xs flex-1"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-[10px] font-semibold text-foreground/60">
+                          Data
+                        </Label>
+                        <Input
+                          type="date"
+                          value={formData.dataDaCompra}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              dataDaCompra: e.target.value,
+                            }))
+                          }
+                          className="h-7 text-xs"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-[10px] font-semibold text-foreground/60">
+                        Descrição
+                      </Label>
+                      <Input
+                        type="text"
+                        value={formData.descricao}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            descricao: e.target.value,
+                          }))
+                        }
+                        placeholder="Ex: Salário, Supermercado, etc"
+                        className="h-7 text-xs"
+                      />
+                    </div>
+
+                    {formData.tipo === "entrada" && (
+                      <div className="space-y-1">
+                        <Label className="text-[10px] font-semibold text-foreground/60 flex items-center gap-1">
+                          <Briefcase className="w-3 h-3" />
+                          Origem da renda
+                        </Label>
+                        <Select
+                          value={formData.origem}
+                          onValueChange={(v) =>
+                            setFormData((prev) => ({ ...prev, origem: v }))
+                          }
+                        >
+                          <SelectTrigger className="h-7 text-xs">
+                            <SelectValue placeholder="Selecione a origem" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Trabalho 1">
+                              Trabalho 1
+                            </SelectItem>
+                            <SelectItem value="Trabalho 2">
+                              Trabalho 2
+                            </SelectItem>
+                            <SelectItem value="Freelance">Freelance</SelectItem>
+                            <SelectItem value="Investimentos">
+                              Investimentos
+                            </SelectItem>
+                            <SelectItem value="Outros">Outros</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
+                    {formData.tipo === "saida" && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-semibold text-foreground/60">
+                            Categoria
+                          </Label>
+                          <Select
+                            value={formData.categoria}
+                            onValueChange={(v) =>
+                              setFormData((prev) => ({ ...prev, categoria: v }))
+                            }
+                          >
+                            <SelectTrigger className="h-7 text-xs">
+                              <SelectValue placeholder="Selecione" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="alimentacao">
+                                Alimentação
+                              </SelectItem>
+                              <SelectItem value="transporte">
+                                Transporte
+                              </SelectItem>
+                              <SelectItem value="moradia">Moradia</SelectItem>
+                              <SelectItem value="lazer">Lazer</SelectItem>
+                              <SelectItem value="saude">Saúde</SelectItem>
+                              <SelectItem value="educacao">Educação</SelectItem>
+                              <SelectItem value="outros">Outros</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-semibold text-foreground/60">
+                            Tipo de pagamento
+                          </Label>
+                          <Select
+                            value={formData.tipoPagamento}
+                            onValueChange={(v) =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                tipoPagamento: v,
+                              }))
+                            }
+                          >
+                            <SelectTrigger className="h-7 text-xs">
+                              <SelectValue placeholder="Selecione" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="dinheiro">Dinheiro</SelectItem>
+                              <SelectItem value="cartao">Cartão</SelectItem>
+                              <SelectItem value="recorrente">
+                                Recorrente
+                              </SelectItem>
+                              <SelectItem value="fixo">Fixo</SelectItem>
+                              <SelectItem value="unico">Único</SelectItem>
+                              <SelectItem value="boleto">Boleto</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.tipo === "saida" && (
+                      <>
+                        <div className="flex items-center justify-between p-2 rounded-lg bg-foreground/[0.02] border border-foreground/5">
+                          <Label className="text-xs font-semibold text-foreground/70">
+                            Parcelada?
+                          </Label>
+                          <Switch
+                            checked={formData.parcelada}
+                            onCheckedChange={(checked) =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                parcelada: checked,
+                              }))
+                            }
+                          />
+                        </div>
+
+                        {formData.parcelada && (
+                          <div className="space-y-2 p-2 rounded-lg bg-purple-500/5 border border-purple-500/10">
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <Label className="text-[10px] font-semibold text-foreground/60">
+                                  Total de parcelas
+                                </Label>
+                                <Input
+                                  type="number"
+                                  value={formData.totalParcelas}
+                                  onChange={(e) =>
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      totalParcelas: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="12"
+                                  className="h-7 text-xs"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label className="text-[10px] font-semibold text-foreground/60">
+                                  Parcelas pagas
+                                </Label>
+                                <Input
+                                  type="number"
+                                  value={formData.parcelasPagas}
+                                  onChange={(e) =>
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      parcelasPagas: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="0"
+                                  className="h-7 text-xs"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                              <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
+                                <div className="text-foreground/50 mb-0.5">
+                                  Parcela atual
+                                </div>
+                                <div className="font-semibold text-cyan-400">
+                                  {formData.parcelasPagas
+                                    ? Number(formData.parcelasPagas) + 1
+                                    : "-"}
+                                </div>
+                              </div>
+
+                              <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
+                                <div className="text-foreground/50 mb-0.5">
+                                  Valor parcela
+                                </div>
+                                <div className="font-semibold text-purple-400">
+                                  {formData.valor && formData.totalParcelas
+                                    ? `R$ ${(
+                                        Number(formData.valor) /
+                                        Number(formData.totalParcelas)
+                                      ).toFixed(2)}`
+                                    : "-"}
+                                </div>
+                              </div>
+
+                              <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
+                                <div className="text-foreground/50 mb-0.5">
+                                  Data final
+                                </div>
+                                <div className="font-semibold text-pink-400">
+                                  {formData.dataDaCompra &&
+                                  formData.totalParcelas
+                                    ? new Date(
+                                        new Date(
+                                          formData.dataDaCompra
+                                        ).setMonth(
+                                          new Date(
+                                            formData.dataDaCompra
+                                          ).getMonth() +
+                                            Number(formData.totalParcelas)
+                                        )
+                                      ).toLocaleDateString("pt-BR", {
+                                        month: "2-digit",
+                                        year: "2-digit",
+                                      })
+                                    : "-"}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between p-2 rounded-lg bg-foreground/[0.02] border border-foreground/5">
+                          <Label className="text-xs font-semibold text-foreground/70">
+                            Recorrente?
+                          </Label>
+                          <Switch
+                            checked={formData.recorrente}
+                            onCheckedChange={(checked) =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                recorrente: checked,
+                              }))
+                            }
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="shrink-0 p-3 border-t border-foreground/10 bg-background">
+                  <Button
+                    className={`w-full h-10 text-sm font-semibold ${
+                      formData.tipo === "entrada"
+                        ? "bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600"
+                        : "bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600"
+                    }`}
+                    onClick={handleSubmit}
+                  >
+                    {editingTransaction
+                      ? "Salvar Alterações"
+                      : formData.tipo === "entrada"
+                      ? "Registrar Entrada"
+                      : "Salvar Transação"}
+                  </Button>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+
+          {/* Conteúdo vazio */}
+          <div className="flex-1 flex flex-col items-center justify-center px-3">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-cyan-500/10 to-purple-500/10 flex items-center justify-center mb-4">
+              <Search className="w-8 h-8 text-foreground/30" />
+            </div>
+            <h3 className="text-lg font-semibold text-foreground mb-2">
+              Nenhuma transação encontrada
+            </h3>
+            <p className="text-sm text-foreground/50 text-center mb-6">
+              Você ainda não tem transações para o mês de{" "}
+              {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+            </p>
+            <Button
+              onClick={() => setIsNewTransactionOpen(true)}
+              className="bg-gradient-to-r from-cyan-500 to-purple-500"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Criar primeira transação
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Main content
   return (
     <div className="h-svh overflow-hidden bg-background flex flex-col pb-16 md:pb-0">
       {/* Background effects */}
@@ -1238,7 +1412,6 @@ export default function TransacaoPage() {
             <div className="text-sm font-bold text-foreground">
               {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
             </div>
-            {/* Updated to show monthly balance */}
             <div className="text-[10px] text-foreground/50">
               Saldo: R${" "}
               {totalMensal.toLocaleString("pt-BR", {
@@ -1300,7 +1473,7 @@ export default function TransacaoPage() {
               </SheetTrigger>
               <SheetContent
                 side="bottom"
-                className="h-[75vh] bg-background/95 backdrop-blur-xl border-t border-foreground/10 px-4" // Added px-4 for lateral padding
+                className="h-[75vh] bg-background/95 backdrop-blur-xl border-t border-foreground/10 px-4"
               >
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className="absolute top-0 left-1/4 w-48 h-48 bg-cyan-500/5 rounded-full blur-3xl" />
@@ -1318,8 +1491,6 @@ export default function TransacaoPage() {
                   </SheetHeader>
 
                   <div className="flex-1 overflow-y-auto py-6 space-y-6 px-1">
-                    {" "}
-                    {/* Added px-1 to give slight breathing room */}
                     {/* Tipo de Transação */}
                     <div className="space-y-3">
                       <Label className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
@@ -1354,6 +1525,7 @@ export default function TransacaoPage() {
                         </SelectContent>
                       </Select>
                     </div>
+
                     {/* Categoria */}
                     <div className="space-y-3">
                       <Label className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
@@ -1391,6 +1563,7 @@ export default function TransacaoPage() {
                         </SelectContent>
                       </Select>
                     </div>
+
                     {/* Filtros rápidos */}
                     <div className="space-y-3">
                       <Label className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
@@ -1516,7 +1689,7 @@ export default function TransacaoPage() {
                 <Search className="w-7 h-7 text-foreground/30" />
               </div>
               <p className="text-sm font-semibold text-foreground/70">
-                Nenhuma transação encontrada
+                Nenhuma transação encontrada com os filtros atuais
               </p>
               <p className="text-xs text-foreground/40 mt-1">
                 Tente ajustar os filtros ou adicionar uma nova transação
@@ -1615,7 +1788,11 @@ export default function TransacaoPage() {
           <span className="text-[10px] text-foreground/50">
             {transacoesFiltradas.length} transações
           </span>
-          <span className="text-xs font-bold text-cyan-400">
+          <span
+            className={`text-xs font-bold ${
+              totalMensal >= 0 ? "text-cyan-400" : "text-rose-400"
+            }`}
+          >
             Total: R${" "}
             {Math.abs(totalMensal).toLocaleString("pt-BR", {
               minimumFractionDigits: 2,

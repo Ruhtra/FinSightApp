@@ -1,0 +1,174 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ENUMS para tipos pré-definidos
+enum TransactionType {
+  ENTRADA
+  SAIDA
+}
+
+enum TransactionCategory {
+  // Categorias para SAÍDAS
+  ALIMENTACAO
+  TRANSPORTE
+  MORADIA
+  LAZER
+  SAUDE
+  EDUCACAO
+  OUTROS
+
+  // Categorias para ENTRADAS
+  SALARIO
+  FREELANCE
+  INVESTIMENTOS
+  OUTRAS_ENTRADAS
+}
+
+enum PaymentType {
+  DINHEIRO
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  TRANSFERENCIA
+  BOLETO
+  PIX
+  RECORRENTE
+  FIXO
+  UNICO
+}
+
+// Tabela de usuários (se necessário para autenticação)
+model User {
+  id                    String                 @id @default(cuid())
+  email                 String                 @unique
+  name                  String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  transactions          Transaction[]
+  installmentGroups     InstallmentGroup[]
+  recurringTransactions RecurringTransaction[]
+  budgets               Budget[]
+
+  @@map("users")
+}
+
+// Tabela principal de transações
+model Transaction {
+  id String @id @default(cuid())
+
+  // Informações básicas
+  tipo      TransactionType     @default(SAIDA)
+  valor     Decimal             @db.Decimal(10, 2) // Armazena valores monetários com 2 casas decimais
+  data      DateTime
+  descricao String
+  categoria TransactionCategory
+
+  // Informações de pagamento
+  tipoPagamento PaymentType
+
+  // Flags para características especiais
+  parcelada  Boolean @default(false)
+  recorrente Boolean @default(false)
+
+  // Campos para parcelamento
+  parcelaAtual  Int? // Ex: 3 (terceira parcela)
+  totalParcelas Int? // Ex: 12 (total de parcelas)
+
+  // Campos específicos para entradas
+  origem String? // Para entradas: "Trabalho 1", "Freelance", etc.
+
+  // Relacionamentos
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Metadados
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  installmentGroup   InstallmentGroup? @relation(fields: [installmentGroupId], references: [id])
+  installmentGroupId String?
+
+  // Indexes para otimizar buscas
+  @@index([userId])
+  @@index([data])
+  @@index([tipo])
+  @@index([categoria])
+  @@index([parcelada])
+  @@index([recorrente])
+  @@map("transactions")
+}
+
+// Tabela para grupos de parcelas (opcional - para relacionar parcelas entre si)
+model InstallmentGroup {
+  id            String        @id @default(cuid())
+  descricao     String
+  valorTotal    Decimal       @db.Decimal(10, 2)
+  totalParcelas Int
+  dataInicial   DateTime
+  transactions  Transaction[]
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("installment_groups")
+}
+
+// Tabela para transações recorrentes (para gerenciar recorrências)
+model RecurringTransaction {
+  id            String              @id @default(cuid())
+  tipo          TransactionType
+  valor         Decimal             @db.Decimal(10, 2)
+  descricao     String
+  categoria     TransactionCategory
+  tipoPagamento PaymentType
+
+  // Configuração da recorrência
+  frequencia   String // "MENSAL", "SEMANAL", "ANUAL", etc.
+  diaPagamento Int? // Dia do mês para pagamento (ex: 5 = todo dia 5)
+  proximaData  DateTime // Próxima data de execução
+
+  // Campos adicionais
+  ativo  Boolean @default(true)
+  origem String? // Para entradas recorrentes
+
+  // Relacionamentos
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("recurring_transactions")
+}
+
+// Tabela para orçamentos mensais por categoria (se quiser adicionar essa feature)
+model Budget {
+  id          String              @id @default(cuid())
+  categoria   TransactionCategory
+  mes         Int // 1-12
+  ano         Int
+  valorLimite Decimal             @db.Decimal(10, 2)
+  valorAtual  Decimal             @default(0) @db.Decimal(10, 2)
+
+  // Relacionamentos
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, categoria, mes, ano])
+  @@map("budgets")
+}
