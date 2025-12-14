@@ -47,6 +47,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 // Tipos
 interface Transaction {
@@ -441,6 +442,7 @@ const tipoLabels: Record<string, string> = {
 };
 
 export default function TransacaoPage() {
+  const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const hasAppliedFilters = useRef(false);
 
@@ -784,9 +786,9 @@ export default function TransacaoPage() {
           </h1>
 
           <Sheet
-            open={isNewTransactionOpen} // Changed from sheetOpen
+            open={isNewTransactionOpen}
             onOpenChange={(open) => {
-              setIsNewTransactionOpen(open); // Changed from setSheetOpen
+              setIsNewTransactionOpen(open);
               if (!open) {
                 setEditingTransaction(null);
                 setFormData({
@@ -815,8 +817,10 @@ export default function TransacaoPage() {
               </Button>
             </SheetTrigger>
             <SheetContent
-              side="bottom"
-              className="h-[90vh] bg-background border-t border-foreground/10 flex flex-col p-0" // Changed padding
+              side={isMobile ? "bottom" : "right"}
+              className={`${
+                isMobile ? "h-[90vh]" : "h-full"
+              } bg-background border-t border-foreground/10 flex flex-col p-0`}
             >
               <SheetHeader className="px-3 py-3 border-b border-foreground/10 shrink-0">
                 <SheetTitle className="text-sm font-bold">
@@ -827,7 +831,7 @@ export default function TransacaoPage() {
               <div className="flex-1 overflow-y-auto px-3 py-3">
                 <div className="space-y-2">
                   <div className="grid grid-cols-2 gap-2 mb-3">
-                    <button
+                    <Button
                       onClick={() =>
                         setFormData((prev) => ({ ...prev, tipo: "saida" }))
                       }
@@ -853,9 +857,9 @@ export default function TransacaoPage() {
                       >
                         Saída
                       </span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       onClick={() =>
                         setFormData((prev) => ({ ...prev, tipo: "entrada" }))
                       }
@@ -881,7 +885,7 @@ export default function TransacaoPage() {
                       >
                         Entrada
                       </span>
-                    </button>
+                    </Button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -1532,7 +1536,7 @@ export default function TransacaoPage() {
                     className="w-full text-left"
                   >
                     <Card
-                      className={`p-2 border transition-all hover:scale-[1.02] hover:shadow-lg ${
+                      className={`p-2 border transition-all hover:shadow-lg cursor-pointer ${
                         isIncome
                           ? "bg-gradient-to-br from-emerald-500/10 to-green-500/5 border-emerald-500/20 hover:border-emerald-500/40"
                           : "bg-card/50 border-foreground/10 hover:border-cyan-500/30"
@@ -1622,8 +1626,10 @@ export default function TransacaoPage() {
 
       <Sheet open={detailViewOpen} onOpenChange={setDetailViewOpen}>
         <SheetContent
-          side="bottom"
-          className="h-[70vh] bg-background/95 backdrop-blur-xl px-4"
+          side={isMobile ? "bottom" : "right"}
+          className={`${
+            isMobile ? "h-[70vh]" : "h-full w-100"
+          } bg-background/95 backdrop-blur-xl px-4`}
         >
           <div className="h-full flex flex-col">
             <SheetHeader className="pb-4 border-b border-foreground/10">
