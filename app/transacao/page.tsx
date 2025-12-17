@@ -2,7 +2,7 @@
 
 import type React from "react";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ChevronLeft,
@@ -26,7 +26,6 @@ import {
   Calendar,
   CreditCard,
   Tag,
-  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -153,7 +152,7 @@ function convertApiTransactionToFrontend(apiTransaction: any): Transaction {
   };
 }
 
-export default function TransacaoPage() {
+function TransacaoPageContent() {
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const hasAppliedFilters = useRef(false);
@@ -1990,5 +1989,24 @@ export default function TransacaoPage() {
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+export default function TransacaoPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-svh flex flex-col items-center justify-center bg-background">
+          <div className="text-center">
+            <div className="w-16 h-16 border-4 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-sm font-semibold text-foreground/70">
+              Carregando...
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <TransacaoPageContent />
+    </Suspense>
   );
 }
