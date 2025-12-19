@@ -264,7 +264,7 @@ export function BottomNav() {
         {/* Logo */}
         <div className="h-14 flex items-center px-4 border-b border-cyan-500/20">
           <span className="text-lg font-bold bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-            FINANCE
+            Fin Sight
           </span>
         </div>
 
