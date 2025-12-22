@@ -1,6 +1,10 @@
 // /hooks/useTransactions.ts - Versão ultra simplificada
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TransactionResponseDTO } from "@/lib/dto/transaction.dto";
+import {
+  CreateTransactionInput,
+  createTransactionSchema,
+} from "@/lib/schemas/transaction.schema";
 
 interface FetchTransactionsParams {
   mes?: number;
@@ -62,5 +66,41 @@ export function useCurrentMonthTransactions() {
   return useTransactions({
     mes: today.getMonth() + 1,
     ano: today.getFullYear(),
+  });
+}
+
+export function useCreateTransaction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: CreateTransactionInput) => {
+      // Validar no frontend antes de enviar
+      const validationResult = createTransactionSchema.safeParse(data);
+
+      if (!validationResult.success) {
+        throw new Error(
+          validationResult.error.errors[0]?.message || "Dados inválidos"
+        );
+      }
+
+      const response = await fetch("/api/transactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(validationResult.data),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Erro ao criar transação");
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      // Invalidar queries para refetch automático
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    },
   });
 }

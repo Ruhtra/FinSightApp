@@ -22,10 +22,6 @@ import {
   ArrowUpCircle,
   ArrowDownCircle,
   Briefcase,
-  Edit2,
-  Calendar,
-  CreditCard,
-  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +44,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useTransactions } from "@/hooks/useTransactions";
+import { useCreateTransaction, useTransactions } from "@/hooks/useTransactions";
+import {
+  convertFormToCreateInput,
+  type CreateTransactionFormInput,
+  createTransactionFormSchema,
+} from "@/lib/schemas/transaction.schema";
 
 // Tipos
 interface Transaction {
@@ -153,6 +154,22 @@ function convertApiTransactionToFrontend(apiTransaction: any): Transaction {
 }
 
 function TransacaoPageContent() {
+  const createTransaction = useCreateTransaction();
+  const [formData, setFormData] = useState<CreateTransactionFormInput>({
+    tipo: "saida",
+    valor: "",
+    dataDaCompra: "",
+    descricao: "",
+    categoria: "",
+    tipoPagamento: "",
+    parcelada: false,
+    totalParcelas: "",
+    parcelasPagas: "0",
+    recorrente: false,
+    origem: "",
+  });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const hasAppliedFilters = useRef(false);
@@ -175,21 +192,6 @@ function TransacaoPageContent() {
     recorrente: null,
     parcelado: null,
     busca: "",
-  });
-
-  // Formulário
-  const [formData, setFormData] = useState<TransactionFormData>({
-    tipo: "saida",
-    valor: "",
-    dataDaCompra: "",
-    descricao: "",
-    categoria: "",
-    tipoPagamento: "",
-    parcelada: false,
-    totalParcelas: "",
-    parcelasPagas: "0",
-    recorrente: false,
-    origem: "",
   });
 
   // Usar o hook de transações
@@ -358,38 +360,52 @@ function TransacaoPageContent() {
       ? Number(formData.valor) / Number(formData.totalParcelas)
       : 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.dataDaCompra) {
-      alert("Data da compra é obrigatória!");
+    setFormErrors({});
+
+    const validationResult = createTransactionFormSchema.safeParse(formData);
+
+    if (!validationResult.success) {
+      const errors: Record<string, string> = {};
+      validationResult.error.errors.forEach((error) => {
+        if (error.path[0]) {
+          errors[error.path[0].toString()] = error.message;
+        }
+      });
+      setFormErrors(errors);
       return;
     }
-    if (Number(formData.valor) <= 0) {
-      alert("O valor deve ser maior que zero.");
-      return;
+
+    try {
+      const transactionData = convertFormToCreateInput(validationResult.data);
+      await createTransaction.mutateAsync(transactionData);
+
+      console.log("[v0] Transaction created successfully");
+
+      setFormData({
+        tipo: "saida",
+        valor: "",
+        dataDaCompra: "",
+        descricao: "",
+        categoria: "",
+        tipoPagamento: "",
+        parcelada: false,
+        totalParcelas: "",
+        parcelasPagas: "0",
+        recorrente: false,
+        origem: "",
+      });
+      setEditingTransaction(null);
+      setIsNewTransactionOpen(false);
+    } catch (error) {
+      console.error("[v0] Error creating transaction:", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Erro ao criar transação. Tente novamente."
+      );
     }
-
-    console.log("[v0] Transaction submitted:", formData);
-
-    // TODO: Implementar chamada à API para criar/atualizar transação
-    // Após sucesso, refetch as transações
-    refetch();
-
-    setFormData({
-      tipo: "saida",
-      valor: "",
-      dataDaCompra: "",
-      descricao: "",
-      categoria: "",
-      tipoPagamento: "",
-      parcelada: false,
-      totalParcelas: "",
-      parcelasPagas: "0",
-      recorrente: false,
-      origem: "",
-    });
-    setEditingTransaction(null);
-    setIsNewTransactionOpen(false);
   };
 
   const clearFilters = () => {
@@ -523,6 +539,7 @@ function TransacaoPageContent() {
                     recorrente: false,
                     origem: "",
                   });
+                  setFormErrors({});
                 }
               }}
             >
@@ -541,7 +558,6 @@ function TransacaoPageContent() {
                   isMobile ? "h-[90vh]" : "h-full"
                 } bg-background border-t border-foreground/10 flex flex-col p-0`}
               >
-                {/* Formulário mantido igual */}
                 <SheetHeader className="px-3 py-3 border-b border-foreground/10 shrink-0">
                   <SheetTitle className="text-sm font-bold">
                     {editingTransaction ? "Editar Transação" : "Nova Transação"}
@@ -610,7 +626,10 @@ function TransacaoPageContent() {
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
                         <Label className="text-[10px] font-semibold text-foreground/60">
-                          Valor
+                          Valor{" "}
+                          {formErrors.valor && (
+                            <span className="text-rose-400">*</span>
+                          )}
                         </Label>
                         <div className="flex items-center gap-1">
                           <span
@@ -626,34 +645,67 @@ function TransacaoPageContent() {
                             type="number"
                             step="0.01"
                             value={formData.valor}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               setFormData((prev) => ({
                                 ...prev,
                                 valor: e.target.value,
-                              }))
-                            }
+                              }));
+                              if (formErrors.valor) {
+                                setFormErrors((prev) => ({
+                                  ...prev,
+                                  valor: "",
+                                }));
+                              }
+                            }}
                             placeholder="0,00"
-                            className="h-7 text-xs flex-1"
+                            className={`h-7 text-xs flex-1 ${
+                              formErrors.valor
+                                ? "border-rose-400 focus-visible:ring-rose-400"
+                                : ""
+                            }`}
                           />
                         </div>
+                        {formErrors.valor && (
+                          <p className="text-[10px] text-rose-400 mt-0.5">
+                            {formErrors.valor}
+                          </p>
+                        )}
                       </div>
 
                       <div className="space-y-1">
                         <Label className="text-[10px] font-semibold text-foreground/60">
-                          Data
+                          Data{" "}
+                          {formErrors.dataDaCompra && (
+                            <span className="text-rose-400">*</span>
+                          )}
                         </Label>
                         <Input
                           type="date"
                           value={formData.dataDaCompra}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setFormData((prev) => ({
                               ...prev,
                               dataDaCompra: e.target.value,
-                            }))
-                          }
-                          className="h-7 text-xs"
+                            }));
+                            if (formErrors.dataDaCompra) {
+                              setFormErrors((prev) => ({
+                                ...prev,
+                                dataDaCompra: "",
+                              }));
+                            }
+                          }}
+                          className={`h-7 text-xs ${
+                            formErrors.dataDaCompra
+                              ? "border-rose-400 focus-visible:ring-rose-400"
+                              : ""
+                          }`}
                           required
                         />
+                        {formErrors.dataDaCompra && (
+                          <p className="text-[10px] text-rose-400 mt-0.5">
+                            {formErrors.dataDaCompra}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -664,15 +716,30 @@ function TransacaoPageContent() {
                       <Input
                         type="text"
                         value={formData.descricao}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setFormData((prev) => ({
                             ...prev,
                             descricao: e.target.value,
-                          }))
-                        }
+                          }));
+                          if (formErrors.descricao) {
+                            setFormErrors((prev) => ({
+                              ...prev,
+                              descricao: "",
+                            }));
+                          }
+                        }}
                         placeholder="Ex: Salário, Supermercado, etc"
-                        className="h-7 text-xs"
+                        className={`h-7 text-xs ${
+                          formErrors.descricao
+                            ? "border-rose-400 focus-visible:ring-rose-400"
+                            : ""
+                        }`}
                       />
+                      {formErrors.descricao && (
+                        <p className="text-[10px] text-rose-400 mt-0.5">
+                          {formErrors.descricao}
+                        </p>
+                      )}
                     </div>
 
                     {formData.tipo === "entrada" && (
@@ -683,11 +750,23 @@ function TransacaoPageContent() {
                         </Label>
                         <Select
                           value={formData.origem}
-                          onValueChange={(v) =>
-                            setFormData((prev) => ({ ...prev, origem: v }))
-                          }
+                          onValueChange={(v) => {
+                            setFormData((prev) => ({ ...prev, origem: v }));
+                            if (formErrors.origem) {
+                              setFormErrors((prev) => ({
+                                ...prev,
+                                origem: "",
+                              }));
+                            }
+                          }}
                         >
-                          <SelectTrigger className="h-7 text-xs">
+                          <SelectTrigger
+                            className={`h-7 text-xs ${
+                              formErrors.origem
+                                ? "border-rose-400 focus:ring-rose-400"
+                                : ""
+                            }`}
+                          >
                             <SelectValue placeholder="Selecione a origem" />
                           </SelectTrigger>
                           <SelectContent>
@@ -704,6 +783,11 @@ function TransacaoPageContent() {
                             <SelectItem value="Outros">Outros</SelectItem>
                           </SelectContent>
                         </Select>
+                        {formErrors.origem && (
+                          <p className="text-[10px] text-rose-400 mt-0.5">
+                            {formErrors.origem}
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -715,11 +799,26 @@ function TransacaoPageContent() {
                           </Label>
                           <Select
                             value={formData.categoria}
-                            onValueChange={(v) =>
-                              setFormData((prev) => ({ ...prev, categoria: v }))
-                            }
+                            onValueChange={(v) => {
+                              setFormData((prev) => ({
+                                ...prev,
+                                categoria: v,
+                              }));
+                              if (formErrors.categoria) {
+                                setFormErrors((prev) => ({
+                                  ...prev,
+                                  categoria: "",
+                                }));
+                              }
+                            }}
                           >
-                            <SelectTrigger className="h-7 text-xs">
+                            <SelectTrigger
+                              className={`h-7 text-xs ${
+                                formErrors.categoria
+                                  ? "border-rose-400 focus:ring-rose-400"
+                                  : ""
+                              }`}
+                            >
                               <SelectValue placeholder="Selecione" />
                             </SelectTrigger>
                             <SelectContent>
@@ -736,6 +835,11 @@ function TransacaoPageContent() {
                               <SelectItem value="outros">Outros</SelectItem>
                             </SelectContent>
                           </Select>
+                          {formErrors.categoria && (
+                            <p className="text-[10px] text-rose-400 mt-0.5">
+                              {formErrors.categoria}
+                            </p>
+                          )}
                         </div>
 
                         <div className="space-y-1">
@@ -744,14 +848,26 @@ function TransacaoPageContent() {
                           </Label>
                           <Select
                             value={formData.tipoPagamento}
-                            onValueChange={(v) =>
+                            onValueChange={(v) => {
                               setFormData((prev) => ({
                                 ...prev,
                                 tipoPagamento: v,
-                              }))
-                            }
+                              }));
+                              if (formErrors.tipoPagamento) {
+                                setFormErrors((prev) => ({
+                                  ...prev,
+                                  tipoPagamento: "",
+                                }));
+                              }
+                            }}
                           >
-                            <SelectTrigger className="h-7 text-xs">
+                            <SelectTrigger
+                              className={`h-7 text-xs ${
+                                formErrors.tipoPagamento
+                                  ? "border-rose-400 focus:ring-rose-400"
+                                  : ""
+                              }`}
+                            >
                               <SelectValue placeholder="Selecione" />
                             </SelectTrigger>
                             <SelectContent>
@@ -765,6 +881,11 @@ function TransacaoPageContent() {
                               <SelectItem value="boleto">Boleto</SelectItem>
                             </SelectContent>
                           </Select>
+                          {formErrors.tipoPagamento && (
+                            <p className="text-[10px] text-rose-400 mt-0.5">
+                              {formErrors.tipoPagamento}
+                            </p>
+                          )}
                         </div>
                       </div>
                     )}
@@ -796,15 +917,30 @@ function TransacaoPageContent() {
                                 <Input
                                   type="number"
                                   value={formData.totalParcelas}
-                                  onChange={(e) =>
+                                  onChange={(e) => {
                                     setFormData((prev) => ({
                                       ...prev,
                                       totalParcelas: e.target.value,
-                                    }))
-                                  }
+                                    }));
+                                    if (formErrors.totalParcelas) {
+                                      setFormErrors((prev) => ({
+                                        ...prev,
+                                        totalParcelas: "",
+                                      }));
+                                    }
+                                  }}
                                   placeholder="12"
-                                  className="h-7 text-xs"
+                                  className={`h-7 text-xs ${
+                                    formErrors.totalParcelas
+                                      ? "border-rose-400 focus-visible:ring-rose-400"
+                                      : ""
+                                  }`}
                                 />
+                                {formErrors.totalParcelas && (
+                                  <p className="text-[10px] text-rose-400 mt-0.5">
+                                    {formErrors.totalParcelas}
+                                  </p>
+                                )}
                               </div>
 
                               <div className="space-y-1">
@@ -814,15 +950,30 @@ function TransacaoPageContent() {
                                 <Input
                                   type="number"
                                   value={formData.parcelasPagas}
-                                  onChange={(e) =>
+                                  onChange={(e) => {
                                     setFormData((prev) => ({
                                       ...prev,
                                       parcelasPagas: e.target.value,
-                                    }))
-                                  }
+                                    }));
+                                    if (formErrors.parcelasPagas) {
+                                      setFormErrors((prev) => ({
+                                        ...prev,
+                                        parcelasPagas: "",
+                                      }));
+                                    }
+                                  }}
                                   placeholder="0"
-                                  className="h-7 text-xs"
+                                  className={`h-7 text-xs ${
+                                    formErrors.parcelasPagas
+                                      ? "border-rose-400 focus-visible:ring-rose-400"
+                                      : ""
+                                  }`}
                                 />
+                                {formErrors.parcelasPagas && (
+                                  <p className="text-[10px] text-rose-400 mt-0.5">
+                                    {formErrors.parcelasPagas}
+                                  </p>
+                                )}
                               </div>
                             </div>
 
@@ -977,6 +1128,7 @@ function TransacaoPageContent() {
                   recorrente: false,
                   origem: "",
                 });
+                setFormErrors({});
               }
             }}
           >
@@ -1064,7 +1216,10 @@ function TransacaoPageContent() {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <Label className="text-[10px] font-semibold text-foreground/60">
-                        Valor
+                        Valor{" "}
+                        {formErrors.valor && (
+                          <span className="text-rose-400">*</span>
+                        )}
                       </Label>
                       <div className="flex items-center gap-1">
                         <span
@@ -1080,34 +1235,64 @@ function TransacaoPageContent() {
                           type="number"
                           step="0.01"
                           value={formData.valor}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setFormData((prev) => ({
                               ...prev,
                               valor: e.target.value,
-                            }))
-                          }
+                            }));
+                            if (formErrors.valor) {
+                              setFormErrors((prev) => ({ ...prev, valor: "" }));
+                            }
+                          }}
                           placeholder="0,00"
-                          className="h-7 text-xs flex-1"
+                          className={`h-7 text-xs flex-1 ${
+                            formErrors.valor
+                              ? "border-rose-400 focus-visible:ring-rose-400"
+                              : ""
+                          }`}
                         />
                       </div>
+                      {formErrors.valor && (
+                        <p className="text-[10px] text-rose-400 mt-0.5">
+                          {formErrors.valor}
+                        </p>
+                      )}
                     </div>
 
                     <div className="space-y-1">
                       <Label className="text-[10px] font-semibold text-foreground/60">
-                        Data
+                        Data{" "}
+                        {formErrors.dataDaCompra && (
+                          <span className="text-rose-400">*</span>
+                        )}
                       </Label>
                       <Input
                         type="date"
                         value={formData.dataDaCompra}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setFormData((prev) => ({
                             ...prev,
                             dataDaCompra: e.target.value,
-                          }))
-                        }
-                        className="h-7 text-xs"
+                          }));
+                          if (formErrors.dataDaCompra) {
+                            setFormErrors((prev) => ({
+                              ...prev,
+                              dataDaCompra: "",
+                            }));
+                          }
+                        }}
+                        className={`h-7 text-xs ${
+                          formErrors.dataDaCompra
+                            ? "border-rose-400 focus-visible:ring-rose-400"
+                            : ""
+                        }`}
                         required
                       />
+                      {formErrors.dataDaCompra && (
+                        <p className="text-[10px] text-rose-400 mt-0.5">
+                          {formErrors.dataDaCompra}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -1118,15 +1303,27 @@ function TransacaoPageContent() {
                     <Input
                       type="text"
                       value={formData.descricao}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setFormData((prev) => ({
                           ...prev,
                           descricao: e.target.value,
-                        }))
-                      }
+                        }));
+                        if (formErrors.descricao) {
+                          setFormErrors((prev) => ({ ...prev, descricao: "" }));
+                        }
+                      }}
                       placeholder="Ex: Salário, Supermercado, etc"
-                      className="h-7 text-xs"
+                      className={`h-7 text-xs ${
+                        formErrors.descricao
+                          ? "border-rose-400 focus-visible:ring-rose-400"
+                          : ""
+                      }`}
                     />
+                    {formErrors.descricao && (
+                      <p className="text-[10px] text-rose-400 mt-0.5">
+                        {formErrors.descricao}
+                      </p>
+                    )}
                   </div>
 
                   {formData.tipo === "entrada" && (
@@ -1137,11 +1334,20 @@ function TransacaoPageContent() {
                       </Label>
                       <Select
                         value={formData.origem}
-                        onValueChange={(v) =>
-                          setFormData((prev) => ({ ...prev, origem: v }))
-                        }
+                        onValueChange={(v) => {
+                          setFormData((prev) => ({ ...prev, origem: v }));
+                          if (formErrors.origem) {
+                            setFormErrors((prev) => ({ ...prev, origem: "" }));
+                          }
+                        }}
                       >
-                        <SelectTrigger className="h-7 text-xs">
+                        <SelectTrigger
+                          className={`h-7 text-xs ${
+                            formErrors.origem
+                              ? "border-rose-400 focus:ring-rose-400"
+                              : ""
+                          }`}
+                        >
                           <SelectValue placeholder="Selecione a origem" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1154,6 +1360,11 @@ function TransacaoPageContent() {
                           <SelectItem value="Outros">Outros</SelectItem>
                         </SelectContent>
                       </Select>
+                      {formErrors.origem && (
+                        <p className="text-[10px] text-rose-400 mt-0.5">
+                          {formErrors.origem}
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -1165,11 +1376,23 @@ function TransacaoPageContent() {
                         </Label>
                         <Select
                           value={formData.categoria}
-                          onValueChange={(v) =>
-                            setFormData((prev) => ({ ...prev, categoria: v }))
-                          }
+                          onValueChange={(v) => {
+                            setFormData((prev) => ({ ...prev, categoria: v }));
+                            if (formErrors.categoria) {
+                              setFormErrors((prev) => ({
+                                ...prev,
+                                categoria: "",
+                              }));
+                            }
+                          }}
                         >
-                          <SelectTrigger className="h-7 text-xs">
+                          <SelectTrigger
+                            className={`h-7 text-xs ${
+                              formErrors.categoria
+                                ? "border-rose-400 focus:ring-rose-400"
+                                : ""
+                            }`}
+                          >
                             <SelectValue placeholder="Selecione" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1186,6 +1409,11 @@ function TransacaoPageContent() {
                             <SelectItem value="outros">Outros</SelectItem>
                           </SelectContent>
                         </Select>
+                        {formErrors.categoria && (
+                          <p className="text-[10px] text-rose-400 mt-0.5">
+                            {formErrors.categoria}
+                          </p>
+                        )}
                       </div>
 
                       <div className="space-y-1">
@@ -1194,14 +1422,26 @@ function TransacaoPageContent() {
                         </Label>
                         <Select
                           value={formData.tipoPagamento}
-                          onValueChange={(v) =>
+                          onValueChange={(v) => {
                             setFormData((prev) => ({
                               ...prev,
                               tipoPagamento: v,
-                            }))
-                          }
+                            }));
+                            if (formErrors.tipoPagamento) {
+                              setFormErrors((prev) => ({
+                                ...prev,
+                                tipoPagamento: "",
+                              }));
+                            }
+                          }}
                         >
-                          <SelectTrigger className="h-7 text-xs">
+                          <SelectTrigger
+                            className={`h-7 text-xs ${
+                              formErrors.tipoPagamento
+                                ? "border-rose-400 focus:ring-rose-400"
+                                : ""
+                            }`}
+                          >
                             <SelectValue placeholder="Selecione" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1215,6 +1455,11 @@ function TransacaoPageContent() {
                             <SelectItem value="boleto">Boleto</SelectItem>
                           </SelectContent>
                         </Select>
+                        {formErrors.tipoPagamento && (
+                          <p className="text-[10px] text-rose-400 mt-0.5">
+                            {formErrors.tipoPagamento}
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}
@@ -1246,15 +1491,30 @@ function TransacaoPageContent() {
                               <Input
                                 type="number"
                                 value={formData.totalParcelas}
-                                onChange={(e) =>
+                                onChange={(e) => {
                                   setFormData((prev) => ({
                                     ...prev,
                                     totalParcelas: e.target.value,
-                                  }))
-                                }
+                                  }));
+                                  if (formErrors.totalParcelas) {
+                                    setFormErrors((prev) => ({
+                                      ...prev,
+                                      totalParcelas: "",
+                                    }));
+                                  }
+                                }}
                                 placeholder="12"
-                                className="h-7 text-xs"
+                                className={`h-7 text-xs ${
+                                  formErrors.totalParcelas
+                                    ? "border-rose-400 focus-visible:ring-rose-400"
+                                    : ""
+                                }`}
                               />
+                              {formErrors.totalParcelas && (
+                                <p className="text-[10px] text-rose-400 mt-0.5">
+                                  {formErrors.totalParcelas}
+                                </p>
+                              )}
                             </div>
 
                             <div className="space-y-1">
@@ -1264,15 +1524,30 @@ function TransacaoPageContent() {
                               <Input
                                 type="number"
                                 value={formData.parcelasPagas}
-                                onChange={(e) =>
+                                onChange={(e) => {
                                   setFormData((prev) => ({
                                     ...prev,
                                     parcelasPagas: e.target.value,
-                                  }))
-                                }
+                                  }));
+                                  if (formErrors.parcelasPagas) {
+                                    setFormErrors((prev) => ({
+                                      ...prev,
+                                      parcelasPagas: "",
+                                    }));
+                                  }
+                                }}
                                 placeholder="0"
-                                className="h-7 text-xs"
+                                className={`h-7 text-xs ${
+                                  formErrors.parcelasPagas
+                                    ? "border-rose-400 focus-visible:ring-rose-400"
+                                    : ""
+                                }`}
                               />
+                              {formErrors.parcelasPagas && (
+                                <p className="text-[10px] text-rose-400 mt-0.5">
+                                  {formErrors.parcelasPagas}
+                                </p>
+                              )}
                             </div>
                           </div>
 
@@ -1804,188 +2079,111 @@ function TransacaoPageContent() {
         <SheetContent
           side={isMobile ? "bottom" : "right"}
           className={`${
-            isMobile ? "h-[70vh]" : "h-full w-100"
-          } bg-background/95 backdrop-blur-xl px-4`}
+            isMobile ? "h-[90vh]" : "h-full"
+          } bg-background border-t border-foreground/10 flex flex-col p-0`}
         >
-          <div className="h-full flex flex-col">
-            <SheetHeader className="pb-4 border-b border-foreground/10">
-              <SheetTitle className="text-lg font-bold text-foreground">
-                Detalhes da Transação
-              </SheetTitle>
-            </SheetHeader>
+          <SheetHeader className="px-3 py-3 border-b border-foreground/10 shrink-0">
+            <SheetTitle className="text-sm font-bold">
+              {editingTransaction ? "Editar Transação" : "Nova Transação"}
+            </SheetTitle>
+          </SheetHeader>
+          <form onSubmit={handleSubmit} className="flex flex-col h-full">
+            <div className="flex-1 overflow-y-auto px-3 py-3">
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-semibold text-foreground/60">
+                      Valor{" "}
+                      {formErrors.valor && (
+                        <span className="text-rose-400">*</span>
+                      )}
+                    </Label>
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={`text-sm font-semibold ${
+                          formData.tipo === "entrada"
+                            ? "text-emerald-400"
+                            : "text-cyan-400"
+                        }`}
+                      >
+                        R$
+                      </span>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={formData.valor}
+                        onChange={(e) => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            valor: e.target.value,
+                          }));
+                          setFormErrors((prev) => ({ ...prev, valor: "" }));
+                        }}
+                        className={`flex-1 h-8 text-xs ${
+                          formErrors.valor
+                            ? "border-rose-400 focus-visible:ring-rose-400"
+                            : ""
+                        }`}
+                        placeholder="0,00"
+                      />
+                    </div>
+                    {formErrors.valor && (
+                      <p className="text-[10px] text-rose-400">
+                        {formErrors.valor}
+                      </p>
+                    )}
+                  </div>
 
-            {selectedTransaction && (
-              <div className="flex-1 overflow-y-auto py-6 space-y-4">
-                {/* Transaction type badge */}
-                <div className="flex items-center gap-2">
-                  {selectedTransaction.tipo === "entrada" ? (
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
-                      <ArrowUpCircle className="w-3 h-3 mr-1" />
-                      Entrada
-                    </Badge>
-                  ) : (
-                    <Badge className="bg-rose-500/20 text-rose-400 border-rose-500/30">
-                      <ArrowDownCircle className="w-3 h-3 mr-1" />
-                      Saída
-                    </Badge>
-                  )}
-                  {selectedTransaction.recorrente && (
-                    <Badge className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30">
-                      <Repeat className="w-3 h-3 mr-1" />
-                      Recorrente
-                    </Badge>
-                  )}
-                  {selectedTransaction.parcelada && (
-                    <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30">
-                      {selectedTransaction.parcelaAtual}/
-                      {selectedTransaction.totalParcelas}x
-                    </Badge>
-                  )}
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-semibold text-foreground/60">
+                      Data{" "}
+                      {formErrors.dataDaCompra && (
+                        <span className="text-rose-400">*</span>
+                      )}
+                    </Label>
+                    <Input
+                      type="date"
+                      value={formData.dataDaCompra}
+                      onChange={(e) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          dataDaCompra: e.target.value,
+                        }));
+                        setFormErrors((prev) => ({
+                          ...prev,
+                          dataDaCompra: "",
+                        }));
+                      }}
+                      className={`h-8 text-xs ${
+                        formErrors.dataDaCompra
+                          ? "border-rose-400 focus-visible:ring-rose-400"
+                          : ""
+                      }`}
+                    />
+                    {formErrors.dataDaCompra && (
+                      <p className="text-[10px] text-rose-400">
+                        {formErrors.dataDaCompra}
+                      </p>
+                    )}
+                  </div>
                 </div>
-
-                {/* Valor */}
-                <div className="p-4 rounded-xl bg-gradient-to-br from-foreground/5 to-foreground/[0.02] border border-foreground/10">
-                  <div className="text-xs text-foreground/50 mb-1">Valor</div>
-                  <div
-                    className={`text-3xl font-bold ${
-                      selectedTransaction.tipo === "entrada"
-                        ? "text-emerald-400"
-                        : "text-foreground"
-                    }`}
-                  >
-                    {selectedTransaction.tipo === "entrada" ? "+" : "-"} R${" "}
-                    {selectedTransaction.valor.toLocaleString("pt-BR", {
-                      minimumFractionDigits: 2,
-                    })}
-                  </div>
-                </div>
-
-                {/* Descrição */}
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs text-foreground/50">
-                    <Tag className="w-4 h-4" />
-                    Descrição
-                  </div>
-                  <div className="text-sm font-semibold text-foreground">
-                    {selectedTransaction.descricao}
-                  </div>
-                </div>
-
-                {/* Data */}
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs text-foreground/50">
-                    <Calendar className="w-4 h-4" />
-                    Data
-                  </div>
-                  <div className="text-sm font-semibold text-foreground">
-                    {new Date(
-                      selectedTransaction.data + "T00:00:00"
-                    ).toLocaleDateString("pt-BR", {
-                      day: "2-digit",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </div>
-                </div>
-
-                {/* Categoria ou Origem */}
-                {selectedTransaction.tipo === "entrada" &&
-                selectedTransaction.origem ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-foreground/50">
-                      <Briefcase className="w-4 h-4" />
-                      Origem
-                    </div>
-                    <div className="text-sm font-semibold text-foreground">
-                      {selectedTransaction.origem}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-foreground/50">
-                      <Tag className="w-4 h-4" />
-                      Categoria
-                    </div>
-                    <div className="text-sm font-semibold text-foreground">
-                      {categoriaLabels[selectedTransaction.categoria]}
-                    </div>
-                  </div>
-                )}
-
-                {/* Tipo de Pagamento */}
-                {selectedTransaction.tipo === "saida" && (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-foreground/50">
-                      <CreditCard className="w-4 h-4" />
-                      Tipo de Pagamento
-                    </div>
-                    <div className="text-sm font-semibold text-foreground">
-                      {tipoLabels[selectedTransaction.tipoPagamento]}
-                    </div>
-                  </div>
-                )}
-
-                {/* Parcelamento */}
-                {selectedTransaction.parcelada && (
-                  <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                    <div className="text-xs text-purple-400 font-semibold mb-3">
-                      Informações de Parcelamento
-                    </div>
-                    <div className="grid grid-cols-3 gap-3 text-center">
-                      <div>
-                        <div className="text-[10px] text-foreground/50 mb-1">
-                          Parcela Atual
-                        </div>
-                        <div className="text-lg font-bold text-cyan-400">
-                          {selectedTransaction.parcelaAtual}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-foreground/50 mb-1">
-                          Total de Parcelas
-                        </div>
-                        <div className="text-lg font-bold text-purple-400">
-                          {selectedTransaction.totalParcelas}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-foreground/50 mb-1">
-                          Valor Parcela
-                        </div>
-                        <div className="text-lg font-bold text-pink-400">
-                          R${" "}
-                          {selectedTransaction.totalParcelas
-                            ? (
-                                selectedTransaction.valor /
-                                selectedTransaction.totalParcelas
-                              ).toFixed(2)
-                            : "0.00"}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
-            )}
+            </div>
 
-            {/* Action buttons */}
-            <div className="shrink-0 pt-4 border-t border-foreground/10 space-y-2">
+            <div className="px-3 py-3 border-t border-foreground/10 shrink-0">
               <Button
-                className="w-full h-11 text-sm font-semibold bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600"
-                onClick={handleEditFromDetail}
+                type="submit"
+                disabled={createTransaction.isPending}
+                className="w-full bg-gradient-to-r from-cyan-500 to-purple-500"
               >
-                <Edit2 className="w-4 h-4 mr-2" />
-                Editar Transação
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full h-11 text-sm border-foreground/10 hover:bg-foreground/5 bg-transparent"
-                onClick={() => setDetailViewOpen(false)}
-              >
-                Fechar
+                {createTransaction.isPending
+                  ? "Salvando..."
+                  : editingTransaction
+                  ? "Atualizar Transação"
+                  : "Criar Transação"}
               </Button>
             </div>
-          </div>
+          </form>
         </SheetContent>
       </Sheet>
     </div>

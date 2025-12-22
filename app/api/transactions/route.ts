@@ -1,7 +1,11 @@
 // /app/api/transactions/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { toTransactionResponseDTOArray } from "@/lib/utils/transaction-converter";
+import {
+  toTransactionResponseDTO,
+  toTransactionResponseDTOArray,
+} from "@/lib/utils/transaction-converter";
 import prisma from "@/lib/prisma/client";
+import { createTransactionSchema } from "@/lib/schemas/transaction.schema";
 
 // Mock de autenticação
 const MOCK_USER_ID = "cmj66ocph0000zcw6hhskcpib";
@@ -127,6 +131,70 @@ export async function GET(request: NextRequest) {
           totalSaidas: 0,
           saldo: 0,
         },
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+
+    // Validar com Zod
+    const validationResult = createTransactionSchema.safeParse(body);
+
+    if (!validationResult.success) {
+      return NextResponse.json(
+        {
+          error: "Dados inválidos",
+          details: validationResult.error.format(),
+        },
+        { status: 400 }
+      );
+    }
+
+    const data = validationResult.data;
+
+    // Converter data para Date se for string
+    const dataDate =
+      typeof data.data === "string" ? new Date(data.data) : data.data;
+
+    // Criar transação no banco
+    const transaction = await prisma.transaction.create({
+      data: {
+        tipo: data.tipo,
+        valor: data.valor,
+        data: dataDate,
+        descricao: data.descricao,
+        categoria: data.categoria,
+        tipoPagamento: data.tipoPagamento,
+        parcelada: data.parcelada,
+        parcelaAtual: data.parcelaAtual,
+        totalParcelas: data.totalParcelas,
+        recorrente: data.recorrente,
+        origem: data.origem,
+        userId: MOCK_USER_ID,
+      },
+    });
+
+    // Converter para DTO
+    const transactionDTO = toTransactionResponseDTO(transaction);
+
+    return NextResponse.json(
+      {
+        transaction: transactionDTO,
+        message: "Transação criada com sucesso",
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("[v0] Erro ao criar transação:", error);
+
+    return NextResponse.json(
+      {
+        error: "Erro ao criar transação",
+        message: error instanceof Error ? error.message : "Erro desconhecido",
       },
       { status: 500 }
     );
