@@ -4,45 +4,11 @@ import type React from "react";
 
 import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  X,
-  Repeat,
-  Utensils,
-  Car,
-  Home,
-  Gamepad2,
-  Heart,
-  GraduationCap,
-  MoreHorizontal,
-  Search,
-  SlidersHorizontal,
-  ArrowUpCircle,
-  ArrowDownCircle,
-  Briefcase,
-} from "lucide-react";
+import { Repeat, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCreateTransaction, useTransactions } from "@/hooks/useTransactions";
 import {
@@ -50,6 +16,13 @@ import {
   type CreateTransactionFormInput,
   createTransactionFormSchema,
 } from "@/lib/schemas/transaction.schema";
+
+// Componentes
+import Header from "./Header";
+import MainContent from "./MainContent";
+import Footer from "./Footer";
+import TransactionForm from "./TransactionForm";
+import FiltersSheet from "./FilterSheet";
 
 // Tipos
 interface Transaction {
@@ -67,20 +40,6 @@ interface Transaction {
   origem?: string;
 }
 
-interface TransactionFormData {
-  tipo: "entrada" | "saida";
-  valor: string;
-  dataDaCompra: string;
-  descricao: string;
-  categoria: string;
-  tipoPagamento: string;
-  parcelada: boolean;
-  totalParcelas: string;
-  parcelasPagas: string;
-  recorrente: boolean;
-  origem: string;
-}
-
 interface Filters {
   tipo: string;
   categoria: string;
@@ -89,19 +48,60 @@ interface Filters {
   busca: string;
 }
 
-const categoriaIcons: Record<string, React.ElementType> = {
-  alimentacao: Utensils,
-  transporte: Car,
-  moradia: Home,
-  lazer: Gamepad2,
-  saude: Heart,
-  educacao: GraduationCap,
-  outros: MoreHorizontal,
-  salario: Briefcase,
-  freelance: Briefcase,
+// Mapeamentos
+export const categoriaIcons: Record<string, React.ElementType> = {
+  alimentacao: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+    </svg>
+  ),
+  transporte: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 004 0m-4 0a2 2 0 014 0m6 0a2 2 0 004 0m-4 0a2 2 0 014 0" />
+    </svg>
+  ),
+  moradia: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+    </svg>
+  ),
+  lazer: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  ),
+  saude: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+    </svg>
+  ),
+  educacao: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path d="M12 14l9-5-9-5-9 5 9 5z" />
+      <path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222" />
+    </svg>
+  ),
+  outros: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" />
+    </svg>
+  ),
+  salario: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  ),
+  freelance: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+    </svg>
+  ),
 };
 
-const categoriaColors: Record<string, string> = {
+export const categoriaColors: Record<string, string> = {
   alimentacao: "from-orange-500 to-amber-500",
   transporte: "from-blue-500 to-cyan-500",
   moradia: "from-purple-500 to-violet-500",
@@ -113,7 +113,7 @@ const categoriaColors: Record<string, string> = {
   freelance: "from-emerald-500 to-green-500",
 };
 
-const categoriaLabels: Record<string, string> = {
+export const categoriaLabels: Record<string, string> = {
   alimentacao: "Alimentação",
   transporte: "Transporte",
   moradia: "Moradia",
@@ -125,7 +125,7 @@ const categoriaLabels: Record<string, string> = {
   freelance: "Freelance",
 };
 
-const tipoLabels: Record<string, string> = {
+export const tipoLabels: Record<string, string> = {
   dinheiro: "Dinheiro",
   cartao: "Cartão",
   recorrente: "Recorrente",
@@ -135,8 +135,8 @@ const tipoLabels: Record<string, string> = {
   transferencia: "Transferência",
 };
 
-// Função para converter dados da API para o formato do frontend
-function convertApiTransactionToFrontend(apiTransaction: any): Transaction {
+// Função para converter dados da API
+export function convertApiTransactionToFrontend(apiTransaction: any): Transaction {
   return {
     id: apiTransaction.id,
     tipo: apiTransaction.tipo.toLowerCase() as "entrada" | "saida",
@@ -155,6 +155,26 @@ function convertApiTransactionToFrontend(apiTransaction: any): Transaction {
 
 function TransacaoPageContent() {
   const createTransaction = useCreateTransaction();
+  const isMobile = useIsMobile();
+  const searchParams = useSearchParams();
+  const hasAppliedFilters = useRef(false);
+
+  // Estados principais
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [filters, setFilters] = useState<Filters>({
+    tipo: "todos",
+    categoria: "todas",
+    recorrente: null,
+    parcelado: null,
+    busca: "",
+  });
+
+  // Estados de UI
+  const [isNewTransactionOpen, setIsNewTransactionOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+
+  // Dados do formulário
   const [formData, setFormData] = useState<CreateTransactionFormInput>({
     tipo: "saida",
     valor: "",
@@ -168,31 +188,8 @@ function TransacaoPageContent() {
     recorrente: false,
     origem: "",
   });
+
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-
-  const isMobile = useIsMobile();
-  const searchParams = useSearchParams();
-  const hasAppliedFilters = useRef(false);
-
-  // Estado do mês atual
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [isNewTransactionOpen, setIsNewTransactionOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [editingTransaction, setEditingTransaction] = useState<string | null>(
-    null
-  );
-  const [detailViewOpen, setDetailViewOpen] = useState(false);
-  const [selectedTransaction, setSelectedTransaction] =
-    useState<Transaction | null>(null);
-
-  // Filtros
-  const [filters, setFilters] = useState<Filters>({
-    tipo: "todos",
-    categoria: "todas",
-    recorrente: null,
-    parcelado: null,
-    busca: "",
-  });
 
   // Usar o hook de transações
   const {
@@ -200,7 +197,6 @@ function TransacaoPageContent() {
     isLoading,
     isError,
     error,
-    summary,
     refetch,
     isEmpty,
   } = useTransactions({
@@ -208,12 +204,12 @@ function TransacaoPageContent() {
     ano: currentMonth.getFullYear(),
   });
 
-  // Converter transações da API para o formato do frontend
+  // Converter transações da API
   const transacoesFormatadas = useMemo(() => {
     return transacoesDaAPI.map(convertApiTransactionToFrontend);
   }, [transacoesDaAPI]);
 
-  // Refactored useEffect to use hasAppliedFilters ref
+  // Aplicar filtros da URL
   useEffect(() => {
     if (hasAppliedFilters.current) return;
     hasAppliedFilters.current = true;
@@ -230,65 +226,21 @@ function TransacaoPageContent() {
           recorrenteParam === "true"
             ? true
             : recorrenteParam === "false"
-            ? false
-            : null,
+              ? false
+              : null,
         parcelado:
           parceladoParam === "true"
             ? true
             : parceladoParam === "false"
-            ? false
-            : null,
+              ? false
+              : null,
         categoria: categoriaParam || "todas",
         tipo: tipoParam || "todos",
       }));
     }
   }, [searchParams]);
 
-  // Calcular gasto por mês para o gráfico
-  const gastosPorMes = useMemo(() => {
-    const gastos: Record<string, number> = {};
-    transacoesFormatadas.forEach((t) => {
-      const date = new Date(t.data);
-      const key = `${date.getFullYear()}-${date.getMonth()}`;
-      if (t.tipo === "saida") {
-        gastos[key] = (gastos[key] || 0) + t.valor;
-      }
-    });
-    return gastos;
-  }, [transacoesFormatadas]);
-
-  // Máximo global de gastos (referência 100%)
-  const maxGasto = useMemo(() => {
-    const valores = Object.values(gastosPorMes);
-    return valores.length > 0 ? Math.max(...valores, 1) : 1;
-  }, [gastosPorMes]);
-
-  // Meses visíveis (2 anteriores, atual, 2 seguintes)
-  const visibleMonths = useMemo(() => {
-    const months = [];
-    for (let i = -2; i <= 2; i++) {
-      const date = new Date(
-        currentMonth.getFullYear(),
-        currentMonth.getMonth() + i,
-        1
-      );
-      const key = `${date.getFullYear()}-${date.getMonth()}`;
-      const gasto = gastosPorMes[key] || 0;
-      months.push({
-        year: date.getFullYear(),
-        month: date.getMonth(),
-        label: `${String(date.getMonth() + 1).padStart(2, "0")}/${String(
-          date.getFullYear()
-        ).slice(-2)}`,
-        gasto,
-        percent: (gasto / maxGasto) * 100,
-        isCurrent: i === 0,
-      });
-    }
-    return months;
-  }, [currentMonth, gastosPorMes, maxGasto]);
-
-  // Filtrar transações do mês atual
+  // Filtrar transações
   const transacoesFiltradas = useMemo(() => {
     return transacoesFormatadas.filter((t) => {
       const transactionDate = new Date(t.data);
@@ -297,7 +249,6 @@ function TransacaoPageContent() {
         transactionDate.getFullYear() === currentMonth.getFullYear();
 
       if (!isSameMonth) return false;
-
       if (filters.tipo !== "todos" && t.tipo !== filters.tipo) return false;
       if (filters.categoria !== "todas" && t.categoria !== filters.categoria)
         return false;
@@ -319,47 +270,65 @@ function TransacaoPageContent() {
     });
   }, [transacoesFormatadas, currentMonth, filters]);
 
+  // Calcular total mensal
   const totalMensal = useMemo(() => {
     return transacoesFiltradas.reduce((acc, t) => {
       return t.tipo === "entrada" ? acc + t.valor : acc - t.valor;
     }, 0);
   }, [transacoesFiltradas]);
 
+  // Funções de navegação
   const navigateMonth = (direction: number) => {
     setCurrentMonth((prev) => {
-      const newDate = new Date(
-        prev.getFullYear(),
-        prev.getMonth() + direction,
-        1
-      );
-      return newDate;
+      return new Date(prev.getFullYear(), prev.getMonth() + direction, 1);
     });
   };
 
-  const monthNames = [
-    "Janeiro",
-    "Fevereiro",
-    "Março",
-    "Abril",
-    "Maio",
-    "Junho",
-    "Julho",
-    "Agosto",
-    "Setembro",
-    "Outubro",
-    "Novembro",
-    "Dezembro",
-  ];
+  const clearFilters = () => {
+    setFilters({
+      tipo: "todos",
+      categoria: "todas",
+      recorrente: null,
+      parcelado: null,
+      busca: "",
+    });
+    window.history.replaceState(null, "", window.location.pathname);
+  };
 
-  // Cálculos automáticos do formulário
-  const parcelaAtual = formData.parcelada
-    ? Number(formData.parcelasPagas || 0) + 1
-    : 0;
-  const valorParcela =
-    formData.parcelada && Number(formData.totalParcelas) > 0
-      ? Number(formData.valor) / Number(formData.totalParcelas)
-      : 0;
+  const hasActiveFilters =
+    filters.tipo !== "todos" ||
+    filters.categoria !== "todas" ||
+    filters.recorrente !== null ||
+    filters.parcelado !== null ||
+    filters.busca !== "";
 
+  // Função para visualizar transação
+  const handleViewTransaction = (transaction: Transaction) => {
+    setSelectedTransaction(transaction);
+  };
+
+  // Função para editar transação
+  const handleEditTransaction = (transaction: Transaction) => {
+    setFormData({
+      tipo: transaction.tipo,
+      valor: transaction.valor.toString(),
+      dataDaCompra: transaction.data,
+      descricao: transaction.descricao,
+      categoria: transaction.categoria,
+      tipoPagamento: transaction.tipoPagamento,
+      parcelada: transaction.parcelada,
+      totalParcelas: transaction.totalParcelas?.toString() || "",
+      parcelasPagas: transaction.parcelaAtual
+        ? (transaction.parcelaAtual - 1).toString()
+        : "0",
+      recorrente: transaction.recorrente,
+      origem: transaction.origem || "",
+    });
+    setSelectedTransaction(transaction);
+    setIsNewTransactionOpen(true);
+  };
+
+  // Submissão do formulário
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErrors({});
@@ -381,8 +350,6 @@ function TransacaoPageContent() {
       const transactionData = convertFormToCreateInput(validationResult.data);
       await createTransaction.mutateAsync(transactionData);
 
-      console.log("[v0] Transaction created successfully");
-
       setFormData({
         tipo: "saida",
         valor: "",
@@ -396,10 +363,10 @@ function TransacaoPageContent() {
         recorrente: false,
         origem: "",
       });
-      setEditingTransaction(null);
+      setSelectedTransaction(null);
       setIsNewTransactionOpen(false);
     } catch (error) {
-      console.error("[v0] Error creating transaction:", error);
+      console.error("Error creating transaction:", error);
       alert(
         error instanceof Error
           ? error.message
@@ -408,59 +375,7 @@ function TransacaoPageContent() {
     }
   };
 
-  const clearFilters = () => {
-    setFilters({
-      tipo: "todos",
-      categoria: "todas",
-      recorrente: null,
-      parcelado: null,
-      busca: "",
-    });
-    window.history.replaceState(null, "", window.location.pathname);
-  };
-
-  const hasActiveFilters =
-    filters.tipo !== "todos" ||
-    filters.categoria !== "todas" ||
-    filters.recorrente !== null ||
-    filters.parcelado !== null ||
-    filters.busca !== "";
-
-  // Helper functions for icons and colors
-  const getCategoryIcon = (category: string) =>
-    categoriaIcons[category] || MoreHorizontal;
-  const getCategoryColor = (category: string) =>
-    categoriaColors[category] || categoriaColors.outros;
-
-  const handleViewTransaction = (transaction: Transaction) => {
-    setSelectedTransaction(transaction);
-    setDetailViewOpen(true);
-  };
-
-  const handleEditFromDetail = () => {
-    if (!selectedTransaction) return;
-
-    setFormData({
-      tipo: selectedTransaction.tipo,
-      valor: selectedTransaction.valor.toString(),
-      dataDaCompra: selectedTransaction.data,
-      descricao: selectedTransaction.descricao,
-      categoria: selectedTransaction.categoria,
-      tipoPagamento: selectedTransaction.tipoPagamento,
-      parcelada: selectedTransaction.parcelada,
-      totalParcelas: selectedTransaction.totalParcelas?.toString() || "",
-      parcelasPagas: selectedTransaction.parcelaAtual
-        ? (selectedTransaction.parcelaAtual - 1).toString()
-        : "0",
-      recorrente: selectedTransaction.recorrente,
-      origem: selectedTransaction.origem || "",
-    });
-    setEditingTransaction(selectedTransaction.id);
-    setDetailViewOpen(false);
-    setIsNewTransactionOpen(true);
-  };
-
-  // Loading state
+  // Estados de loading e error
   if (isLoading) {
     return (
       <div className="h-svh flex flex-col items-center justify-center bg-background">
@@ -469,21 +384,19 @@ function TransacaoPageContent() {
           <p className="text-sm font-semibold text-foreground/70">
             Carregando transações...
           </p>
-          <p className="text-xs text-foreground/40 mt-1">
-            Buscando suas transações do mês
-          </p>
         </div>
       </div>
     );
   }
 
-  // Error state
   if (isError) {
     return (
       <div className="h-svh flex flex-col items-center justify-center bg-background">
         <div className="text-center max-w-md p-6">
           <div className="w-16 h-16 rounded-full bg-rose-500/10 flex items-center justify-center mx-auto mb-4">
-            <X className="w-8 h-8 text-rose-400" />
+            <svg className="w-8 h-8 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </div>
           <h3 className="text-lg font-semibold text-foreground mb-2">
             Erro ao carregar transações
@@ -503,597 +416,6 @@ function TransacaoPageContent() {
     );
   }
 
-  // No data state
-  if (isEmpty) {
-    return (
-      <div className="h-svh overflow-hidden bg-background flex flex-col">
-        {/* Background effects */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-32 -right-32 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl" />
-          <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl" />
-        </div>
-
-        <div className="relative z-10 flex flex-col h-full">
-          {/* HEADER */}
-          <div className="h-11 flex items-center justify-between px-3 border-b border-foreground/10 shrink-0">
-            <h1 className="text-xs font-bold bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent">
-              TRANSAÇÕES
-            </h1>
-
-            <Sheet
-              open={isNewTransactionOpen}
-              onOpenChange={(open) => {
-                setIsNewTransactionOpen(open);
-                if (!open) {
-                  setEditingTransaction(null);
-                  setFormData({
-                    tipo: "saida",
-                    valor: "",
-                    dataDaCompra: "",
-                    descricao: "",
-                    categoria: "",
-                    tipoPagamento: "",
-                    parcelada: false,
-                    totalParcelas: "",
-                    parcelasPagas: "0",
-                    recorrente: false,
-                    origem: "",
-                  });
-                  setFormErrors({});
-                }
-              }}
-            >
-              <SheetTrigger asChild>
-                <Button
-                  size="sm"
-                  className="h-7 text-xs bg-gradient-to-r from-cyan-500 to-purple-500 gap-1 px-2"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Nova transação
-                </Button>
-              </SheetTrigger>
-              <SheetContent
-                side={isMobile ? "bottom" : "right"}
-                className={`${
-                  isMobile ? "h-[90vh]" : "h-full"
-                } bg-background border-t border-foreground/10 flex flex-col p-0`}
-              >
-                <SheetHeader className="px-3 py-3 border-b border-foreground/10 shrink-0">
-                  <SheetTitle className="text-sm font-bold">
-                    {editingTransaction ? "Editar Transação" : "Nova Transação"}
-                  </SheetTitle>
-                </SheetHeader>
-                <div className="flex-1 overflow-y-auto px-3 py-3">
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2 mb-3">
-                      <Button
-                        onClick={() =>
-                          setFormData((prev) => ({ ...prev, tipo: "saida" }))
-                        }
-                        className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${
-                          formData.tipo === "saida"
-                            ? "bg-gradient-to-br from-rose-500/20 to-red-500/10 border-rose-500/50"
-                            : "bg-foreground/[0.02] border-foreground/5"
-                        }`}
-                      >
-                        <ArrowDownCircle
-                          className={`w-5 h-5 ${
-                            formData.tipo === "saida"
-                              ? "text-rose-400"
-                              : "text-foreground/40"
-                          }`}
-                        />
-                        <span
-                          className={`text-sm font-semibold ${
-                            formData.tipo === "saida"
-                              ? "text-rose-400"
-                              : "text-foreground/60"
-                          }`}
-                        >
-                          Saída
-                        </span>
-                      </Button>
-
-                      <Button
-                        onClick={() =>
-                          setFormData((prev) => ({ ...prev, tipo: "entrada" }))
-                        }
-                        className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${
-                          formData.tipo === "entrada"
-                            ? "bg-gradient-to-br from-emerald-500/20 to-green-500/10 border-emerald-500/50"
-                            : "bg-foreground/[0.02] border-foreground/5"
-                        }`}
-                      >
-                        <ArrowUpCircle
-                          className={`w-5 h-5 ${
-                            formData.tipo === "entrada"
-                              ? "text-emerald-400"
-                              : "text-foreground/40"
-                          }`}
-                        />
-                        <span
-                          className={`text-sm font-semibold ${
-                            formData.tipo === "entrada"
-                              ? "text-emerald-400"
-                              : "text-foreground/60"
-                          }`}
-                        >
-                          Entrada
-                        </span>
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-semibold text-foreground/60">
-                          Valor{" "}
-                          {formErrors.valor && (
-                            <span className="text-rose-400">*</span>
-                          )}
-                        </Label>
-                        <div className="flex items-center gap-1">
-                          <span
-                            className={`text-sm font-semibold ${
-                              formData.tipo === "entrada"
-                                ? "text-emerald-400"
-                                : "text-cyan-400"
-                            }`}
-                          >
-                            R$
-                          </span>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={formData.valor}
-                            onChange={(e) => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                valor: e.target.value,
-                              }));
-                              if (formErrors.valor) {
-                                setFormErrors((prev) => ({
-                                  ...prev,
-                                  valor: "",
-                                }));
-                              }
-                            }}
-                            placeholder="0,00"
-                            className={`h-7 text-xs flex-1 ${
-                              formErrors.valor
-                                ? "border-rose-400 focus-visible:ring-rose-400"
-                                : ""
-                            }`}
-                          />
-                        </div>
-                        {formErrors.valor && (
-                          <p className="text-[10px] text-rose-400 mt-0.5">
-                            {formErrors.valor}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-semibold text-foreground/60">
-                          Data{" "}
-                          {formErrors.dataDaCompra && (
-                            <span className="text-rose-400">*</span>
-                          )}
-                        </Label>
-                        <Input
-                          type="date"
-                          value={formData.dataDaCompra}
-                          onChange={(e) => {
-                            setFormData((prev) => ({
-                              ...prev,
-                              dataDaCompra: e.target.value,
-                            }));
-                            if (formErrors.dataDaCompra) {
-                              setFormErrors((prev) => ({
-                                ...prev,
-                                dataDaCompra: "",
-                              }));
-                            }
-                          }}
-                          className={`h-7 text-xs ${
-                            formErrors.dataDaCompra
-                              ? "border-rose-400 focus-visible:ring-rose-400"
-                              : ""
-                          }`}
-                          required
-                        />
-                        {formErrors.dataDaCompra && (
-                          <p className="text-[10px] text-rose-400 mt-0.5">
-                            {formErrors.dataDaCompra}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-[10px] font-semibold text-foreground/60">
-                        Descrição
-                      </Label>
-                      <Input
-                        type="text"
-                        value={formData.descricao}
-                        onChange={(e) => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            descricao: e.target.value,
-                          }));
-                          if (formErrors.descricao) {
-                            setFormErrors((prev) => ({
-                              ...prev,
-                              descricao: "",
-                            }));
-                          }
-                        }}
-                        placeholder="Ex: Salário, Supermercado, etc"
-                        className={`h-7 text-xs ${
-                          formErrors.descricao
-                            ? "border-rose-400 focus-visible:ring-rose-400"
-                            : ""
-                        }`}
-                      />
-                      {formErrors.descricao && (
-                        <p className="text-[10px] text-rose-400 mt-0.5">
-                          {formErrors.descricao}
-                        </p>
-                      )}
-                    </div>
-
-                    {formData.tipo === "entrada" && (
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-semibold text-foreground/60 flex items-center gap-1">
-                          <Briefcase className="w-3 h-3" />
-                          Origem da renda
-                        </Label>
-                        <Select
-                          value={formData.origem}
-                          onValueChange={(v) => {
-                            setFormData((prev) => ({ ...prev, origem: v }));
-                            if (formErrors.origem) {
-                              setFormErrors((prev) => ({
-                                ...prev,
-                                origem: "",
-                              }));
-                            }
-                          }}
-                        >
-                          <SelectTrigger
-                            className={`h-7 text-xs ${
-                              formErrors.origem
-                                ? "border-rose-400 focus:ring-rose-400"
-                                : ""
-                            }`}
-                          >
-                            <SelectValue placeholder="Selecione a origem" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Trabalho 1">
-                              Trabalho 1
-                            </SelectItem>
-                            <SelectItem value="Trabalho 2">
-                              Trabalho 2
-                            </SelectItem>
-                            <SelectItem value="Freelance">Freelance</SelectItem>
-                            <SelectItem value="Investimentos">
-                              Investimentos
-                            </SelectItem>
-                            <SelectItem value="Outros">Outros</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        {formErrors.origem && (
-                          <p className="text-[10px] text-rose-400 mt-0.5">
-                            {formErrors.origem}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {formData.tipo === "saida" && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                          <Label className="text-[10px] font-semibold text-foreground/60">
-                            Categoria
-                          </Label>
-                          <Select
-                            value={formData.categoria}
-                            onValueChange={(v) => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                categoria: v,
-                              }));
-                              if (formErrors.categoria) {
-                                setFormErrors((prev) => ({
-                                  ...prev,
-                                  categoria: "",
-                                }));
-                              }
-                            }}
-                          >
-                            <SelectTrigger
-                              className={`h-7 text-xs ${
-                                formErrors.categoria
-                                  ? "border-rose-400 focus:ring-rose-400"
-                                  : ""
-                              }`}
-                            >
-                              <SelectValue placeholder="Selecione" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="alimentacao">
-                                Alimentação
-                              </SelectItem>
-                              <SelectItem value="transporte">
-                                Transporte
-                              </SelectItem>
-                              <SelectItem value="moradia">Moradia</SelectItem>
-                              <SelectItem value="lazer">Lazer</SelectItem>
-                              <SelectItem value="saude">Saúde</SelectItem>
-                              <SelectItem value="educacao">Educação</SelectItem>
-                              <SelectItem value="outros">Outros</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          {formErrors.categoria && (
-                            <p className="text-[10px] text-rose-400 mt-0.5">
-                              {formErrors.categoria}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label className="text-[10px] font-semibold text-foreground/60">
-                            Tipo de pagamento
-                          </Label>
-                          <Select
-                            value={formData.tipoPagamento}
-                            onValueChange={(v) => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                tipoPagamento: v,
-                              }));
-                              if (formErrors.tipoPagamento) {
-                                setFormErrors((prev) => ({
-                                  ...prev,
-                                  tipoPagamento: "",
-                                }));
-                              }
-                            }}
-                          >
-                            <SelectTrigger
-                              className={`h-7 text-xs ${
-                                formErrors.tipoPagamento
-                                  ? "border-rose-400 focus:ring-rose-400"
-                                  : ""
-                              }`}
-                            >
-                              <SelectValue placeholder="Selecione" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="dinheiro">Dinheiro</SelectItem>
-                              <SelectItem value="cartao">Cartão</SelectItem>
-                              <SelectItem value="recorrente">
-                                Recorrente
-                              </SelectItem>
-                              <SelectItem value="fixo">Fixo</SelectItem>
-                              <SelectItem value="unico">Único</SelectItem>
-                              <SelectItem value="boleto">Boleto</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          {formErrors.tipoPagamento && (
-                            <p className="text-[10px] text-rose-400 mt-0.5">
-                              {formErrors.tipoPagamento}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {formData.tipo === "saida" && (
-                      <>
-                        <div className="flex items-center justify-between p-2 rounded-lg bg-foreground/[0.02] border border-foreground/5">
-                          <Label className="text-xs font-semibold text-foreground/70">
-                            Parcelada?
-                          </Label>
-                          <Switch
-                            checked={formData.parcelada}
-                            onCheckedChange={(checked) =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                parcelada: checked,
-                              }))
-                            }
-                          />
-                        </div>
-
-                        {formData.parcelada && (
-                          <div className="space-y-2 p-2 rounded-lg bg-purple-500/5 border border-purple-500/10">
-                            <div className="grid grid-cols-2 gap-2">
-                              <div className="space-y-1">
-                                <Label className="text-[10px] font-semibold text-foreground/60">
-                                  Total de parcelas
-                                </Label>
-                                <Input
-                                  type="number"
-                                  value={formData.totalParcelas}
-                                  onChange={(e) => {
-                                    setFormData((prev) => ({
-                                      ...prev,
-                                      totalParcelas: e.target.value,
-                                    }));
-                                    if (formErrors.totalParcelas) {
-                                      setFormErrors((prev) => ({
-                                        ...prev,
-                                        totalParcelas: "",
-                                      }));
-                                    }
-                                  }}
-                                  placeholder="12"
-                                  className={`h-7 text-xs ${
-                                    formErrors.totalParcelas
-                                      ? "border-rose-400 focus-visible:ring-rose-400"
-                                      : ""
-                                  }`}
-                                />
-                                {formErrors.totalParcelas && (
-                                  <p className="text-[10px] text-rose-400 mt-0.5">
-                                    {formErrors.totalParcelas}
-                                  </p>
-                                )}
-                              </div>
-
-                              <div className="space-y-1">
-                                <Label className="text-[10px] font-semibold text-foreground/60">
-                                  Parcelas pagas
-                                </Label>
-                                <Input
-                                  type="number"
-                                  value={formData.parcelasPagas}
-                                  onChange={(e) => {
-                                    setFormData((prev) => ({
-                                      ...prev,
-                                      parcelasPagas: e.target.value,
-                                    }));
-                                    if (formErrors.parcelasPagas) {
-                                      setFormErrors((prev) => ({
-                                        ...prev,
-                                        parcelasPagas: "",
-                                      }));
-                                    }
-                                  }}
-                                  placeholder="0"
-                                  className={`h-7 text-xs ${
-                                    formErrors.parcelasPagas
-                                      ? "border-rose-400 focus-visible:ring-rose-400"
-                                      : ""
-                                  }`}
-                                />
-                                {formErrors.parcelasPagas && (
-                                  <p className="text-[10px] text-rose-400 mt-0.5">
-                                    {formErrors.parcelasPagas}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                              <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
-                                <div className="text-foreground/50 mb-0.5">
-                                  Parcela atual
-                                </div>
-                                <div className="font-semibold text-cyan-400">
-                                  {formData.parcelasPagas
-                                    ? Number(formData.parcelasPagas) + 1
-                                    : "-"}
-                                </div>
-                              </div>
-
-                              <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
-                                <div className="text-foreground/50 mb-0.5">
-                                  Valor parcela
-                                </div>
-                                <div className="font-semibold text-purple-400">
-                                  {formData.valor && formData.totalParcelas
-                                    ? `R$ ${(
-                                        Number(formData.valor) /
-                                        Number(formData.totalParcelas)
-                                      ).toFixed(2)}`
-                                    : "-"}
-                                </div>
-                              </div>
-
-                              <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
-                                <div className="text-foreground/50 mb-0.5">
-                                  Data final
-                                </div>
-                                <div className="font-semibold text-pink-400">
-                                  {formData.dataDaCompra &&
-                                  formData.totalParcelas
-                                    ? new Date(
-                                        new Date(
-                                          formData.dataDaCompra
-                                        ).setMonth(
-                                          new Date(
-                                            formData.dataDaCompra
-                                          ).getMonth() +
-                                            Number(formData.totalParcelas)
-                                        )
-                                      ).toLocaleDateString("pt-BR", {
-                                        month: "2-digit",
-                                        year: "2-digit",
-                                      })
-                                    : "-"}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between p-2 rounded-lg bg-foreground/[0.02] border border-foreground/5">
-                          <Label className="text-xs font-semibold text-foreground/70">
-                            Recorrente?
-                          </Label>
-                          <Switch
-                            checked={formData.recorrente}
-                            onCheckedChange={(checked) =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                recorrente: checked,
-                              }))
-                            }
-                          />
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="shrink-0 p-3 border-t border-foreground/10 bg-background">
-                  <Button
-                    className={`w-full h-10 text-sm font-semibold ${
-                      formData.tipo === "entrada"
-                        ? "bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600"
-                        : "bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600"
-                    }`}
-                    onClick={handleSubmit}
-                  >
-                    {editingTransaction
-                      ? "Salvar Alterações"
-                      : formData.tipo === "entrada"
-                      ? "Registrar Entrada"
-                      : "Salvar Transação"}
-                  </Button>
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
-
-          {/* Conteúdo vazio */}
-          <div className="flex-1 flex flex-col items-center justify-center px-3">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-cyan-500/10 to-purple-500/10 flex items-center justify-center mb-4">
-              <Search className="w-8 h-8 text-foreground/30" />
-            </div>
-            <h3 className="text-lg font-semibold text-foreground mb-2">
-              Nenhuma transação encontrada
-            </h3>
-            <p className="text-sm text-foreground/50 text-center mb-6">
-              Você ainda não tem transações para o mês de{" "}
-              {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-            </p>
-            <Button
-              onClick={() => setIsNewTransactionOpen(true)}
-              className="bg-gradient-to-r from-cyan-500 to-purple-500"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Criar primeira transação
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Main content
   return (
     <div className="h-svh overflow-hidden bg-background flex flex-col pb-16 md:pb-0">
       {/* Background effects */}
@@ -1104,1088 +426,75 @@ function TransacaoPageContent() {
 
       <div className="relative z-10 flex flex-col h-full">
         {/* HEADER */}
-        <div className="h-11 flex items-center justify-between px-3 border-b border-foreground/10 shrink-0">
-          <h1 className="text-xs font-bold bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent">
-            TRANSAÇÕES
-          </h1>
+        <Header
+          onNewTransaction={() => setIsNewTransactionOpen(true)}
+          isEmpty={isEmpty}
+          currentMonth={currentMonth}
+        />
 
-          <Sheet
-            open={isNewTransactionOpen}
-            onOpenChange={(open) => {
-              setIsNewTransactionOpen(open);
-              if (!open) {
-                setEditingTransaction(null);
-                setFormData({
-                  tipo: "saida",
-                  valor: "",
-                  dataDaCompra: "",
-                  descricao: "",
-                  categoria: "",
-                  tipoPagamento: "",
-                  parcelada: false,
-                  totalParcelas: "",
-                  parcelasPagas: "0",
-                  recorrente: false,
-                  origem: "",
-                });
-                setFormErrors({});
-              }
-            }}
-          >
-            <SheetTrigger asChild>
-              <Button
-                size="sm"
-                className="h-7 text-xs bg-gradient-to-r from-cyan-500 to-purple-500 gap-1 px-2"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Nova transação
-              </Button>
-            </SheetTrigger>
-            <SheetContent
-              side={isMobile ? "bottom" : "right"}
-              className={`${
-                isMobile ? "h-[90vh]" : "h-full"
-              } bg-background border-t border-foreground/10 flex flex-col p-0`}
-            >
-              <SheetHeader className="px-3 py-3 border-b border-foreground/10 shrink-0">
-                <SheetTitle className="text-sm font-bold">
-                  {editingTransaction ? "Editar Transação" : "Nova Transação"}
-                </SheetTitle>
-              </SheetHeader>
-
-              <div className="flex-1 overflow-y-auto px-3 py-3">
-                <div className="space-y-2">
-                  <div className="grid grid-cols-2 gap-2 mb-3">
-                    <Button
-                      onClick={() =>
-                        setFormData((prev) => ({ ...prev, tipo: "saida" }))
-                      }
-                      className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${
-                        formData.tipo === "saida"
-                          ? "bg-gradient-to-br from-rose-500/20 to-red-500/10 border-rose-500/50"
-                          : "bg-foreground/[0.02] border-foreground/5"
-                      }`}
-                    >
-                      <ArrowDownCircle
-                        className={`w-5 h-5 ${
-                          formData.tipo === "saida"
-                            ? "text-rose-400"
-                            : "text-foreground/40"
-                        }`}
-                      />
-                      <span
-                        className={`text-sm font-semibold ${
-                          formData.tipo === "saida"
-                            ? "text-rose-400"
-                            : "text-foreground/60"
-                        }`}
-                      >
-                        Saída
-                      </span>
-                    </Button>
-
-                    <Button
-                      onClick={() =>
-                        setFormData((prev) => ({ ...prev, tipo: "entrada" }))
-                      }
-                      className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${
-                        formData.tipo === "entrada"
-                          ? "bg-gradient-to-br from-emerald-500/20 to-green-500/10 border-emerald-500/50"
-                          : "bg-foreground/[0.02] border-foreground/5"
-                      }`}
-                    >
-                      <ArrowUpCircle
-                        className={`w-5 h-5 ${
-                          formData.tipo === "entrada"
-                            ? "text-emerald-400"
-                            : "text-foreground/40"
-                        }`}
-                      />
-                      <span
-                        className={`text-sm font-semibold ${
-                          formData.tipo === "entrada"
-                            ? "text-emerald-400"
-                            : "text-foreground/60"
-                        }`}
-                      >
-                        Entrada
-                      </span>
-                    </Button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <Label className="text-[10px] font-semibold text-foreground/60">
-                        Valor{" "}
-                        {formErrors.valor && (
-                          <span className="text-rose-400">*</span>
-                        )}
-                      </Label>
-                      <div className="flex items-center gap-1">
-                        <span
-                          className={`text-sm font-semibold ${
-                            formData.tipo === "entrada"
-                              ? "text-emerald-400"
-                              : "text-cyan-400"
-                          }`}
-                        >
-                          R$
-                        </span>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={formData.valor}
-                          onChange={(e) => {
-                            setFormData((prev) => ({
-                              ...prev,
-                              valor: e.target.value,
-                            }));
-                            if (formErrors.valor) {
-                              setFormErrors((prev) => ({ ...prev, valor: "" }));
-                            }
-                          }}
-                          placeholder="0,00"
-                          className={`h-7 text-xs flex-1 ${
-                            formErrors.valor
-                              ? "border-rose-400 focus-visible:ring-rose-400"
-                              : ""
-                          }`}
-                        />
-                      </div>
-                      {formErrors.valor && (
-                        <p className="text-[10px] text-rose-400 mt-0.5">
-                          {formErrors.valor}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-[10px] font-semibold text-foreground/60">
-                        Data{" "}
-                        {formErrors.dataDaCompra && (
-                          <span className="text-rose-400">*</span>
-                        )}
-                      </Label>
-                      <Input
-                        type="date"
-                        value={formData.dataDaCompra}
-                        onChange={(e) => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            dataDaCompra: e.target.value,
-                          }));
-                          if (formErrors.dataDaCompra) {
-                            setFormErrors((prev) => ({
-                              ...prev,
-                              dataDaCompra: "",
-                            }));
-                          }
-                        }}
-                        className={`h-7 text-xs ${
-                          formErrors.dataDaCompra
-                            ? "border-rose-400 focus-visible:ring-rose-400"
-                            : ""
-                        }`}
-                        required
-                      />
-                      {formErrors.dataDaCompra && (
-                        <p className="text-[10px] text-rose-400 mt-0.5">
-                          {formErrors.dataDaCompra}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-semibold text-foreground/60">
-                      Descrição
-                    </Label>
-                    <Input
-                      type="text"
-                      value={formData.descricao}
-                      onChange={(e) => {
-                        setFormData((prev) => ({
-                          ...prev,
-                          descricao: e.target.value,
-                        }));
-                        if (formErrors.descricao) {
-                          setFormErrors((prev) => ({ ...prev, descricao: "" }));
-                        }
-                      }}
-                      placeholder="Ex: Salário, Supermercado, etc"
-                      className={`h-7 text-xs ${
-                        formErrors.descricao
-                          ? "border-rose-400 focus-visible:ring-rose-400"
-                          : ""
-                      }`}
-                    />
-                    {formErrors.descricao && (
-                      <p className="text-[10px] text-rose-400 mt-0.5">
-                        {formErrors.descricao}
-                      </p>
-                    )}
-                  </div>
-
-                  {formData.tipo === "entrada" && (
-                    <div className="space-y-1">
-                      <Label className="text-[10px] font-semibold text-foreground/60 flex items-center gap-1">
-                        <Briefcase className="w-3 h-3" />
-                        Origem da renda
-                      </Label>
-                      <Select
-                        value={formData.origem}
-                        onValueChange={(v) => {
-                          setFormData((prev) => ({ ...prev, origem: v }));
-                          if (formErrors.origem) {
-                            setFormErrors((prev) => ({ ...prev, origem: "" }));
-                          }
-                        }}
-                      >
-                        <SelectTrigger
-                          className={`h-7 text-xs ${
-                            formErrors.origem
-                              ? "border-rose-400 focus:ring-rose-400"
-                              : ""
-                          }`}
-                        >
-                          <SelectValue placeholder="Selecione a origem" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Trabalho 1">Trabalho 1</SelectItem>
-                          <SelectItem value="Trabalho 2">Trabalho 2</SelectItem>
-                          <SelectItem value="Freelance">Freelance</SelectItem>
-                          <SelectItem value="Investimentos">
-                            Investimentos
-                          </SelectItem>
-                          <SelectItem value="Outros">Outros</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {formErrors.origem && (
-                        <p className="text-[10px] text-rose-400 mt-0.5">
-                          {formErrors.origem}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {formData.tipo === "saida" && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-semibold text-foreground/60">
-                          Categoria
-                        </Label>
-                        <Select
-                          value={formData.categoria}
-                          onValueChange={(v) => {
-                            setFormData((prev) => ({ ...prev, categoria: v }));
-                            if (formErrors.categoria) {
-                              setFormErrors((prev) => ({
-                                ...prev,
-                                categoria: "",
-                              }));
-                            }
-                          }}
-                        >
-                          <SelectTrigger
-                            className={`h-7 text-xs ${
-                              formErrors.categoria
-                                ? "border-rose-400 focus:ring-rose-400"
-                                : ""
-                            }`}
-                          >
-                            <SelectValue placeholder="Selecione" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="alimentacao">
-                              Alimentação
-                            </SelectItem>
-                            <SelectItem value="transporte">
-                              Transporte
-                            </SelectItem>
-                            <SelectItem value="moradia">Moradia</SelectItem>
-                            <SelectItem value="lazer">Lazer</SelectItem>
-                            <SelectItem value="saude">Saúde</SelectItem>
-                            <SelectItem value="educacao">Educação</SelectItem>
-                            <SelectItem value="outros">Outros</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        {formErrors.categoria && (
-                          <p className="text-[10px] text-rose-400 mt-0.5">
-                            {formErrors.categoria}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-semibold text-foreground/60">
-                          Tipo de pagamento
-                        </Label>
-                        <Select
-                          value={formData.tipoPagamento}
-                          onValueChange={(v) => {
-                            setFormData((prev) => ({
-                              ...prev,
-                              tipoPagamento: v,
-                            }));
-                            if (formErrors.tipoPagamento) {
-                              setFormErrors((prev) => ({
-                                ...prev,
-                                tipoPagamento: "",
-                              }));
-                            }
-                          }}
-                        >
-                          <SelectTrigger
-                            className={`h-7 text-xs ${
-                              formErrors.tipoPagamento
-                                ? "border-rose-400 focus:ring-rose-400"
-                                : ""
-                            }`}
-                          >
-                            <SelectValue placeholder="Selecione" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="dinheiro">Dinheiro</SelectItem>
-                            <SelectItem value="cartao">Cartão</SelectItem>
-                            <SelectItem value="recorrente">
-                              Recorrente
-                            </SelectItem>
-                            <SelectItem value="fixo">Fixo</SelectItem>
-                            <SelectItem value="unico">Único</SelectItem>
-                            <SelectItem value="boleto">Boleto</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        {formErrors.tipoPagamento && (
-                          <p className="text-[10px] text-rose-400 mt-0.5">
-                            {formErrors.tipoPagamento}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {formData.tipo === "saida" && (
-                    <>
-                      <div className="flex items-center justify-between p-2 rounded-lg bg-foreground/[0.02] border border-foreground/5">
-                        <Label className="text-xs font-semibold text-foreground/70">
-                          Parcelada?
-                        </Label>
-                        <Switch
-                          checked={formData.parcelada}
-                          onCheckedChange={(checked) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              parcelada: checked,
-                            }))
-                          }
-                        />
-                      </div>
-
-                      {formData.parcelada && (
-                        <div className="space-y-2 p-2 rounded-lg bg-purple-500/5 border border-purple-500/10">
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="space-y-1">
-                              <Label className="text-[10px] font-semibold text-foreground/60">
-                                Total de parcelas
-                              </Label>
-                              <Input
-                                type="number"
-                                value={formData.totalParcelas}
-                                onChange={(e) => {
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    totalParcelas: e.target.value,
-                                  }));
-                                  if (formErrors.totalParcelas) {
-                                    setFormErrors((prev) => ({
-                                      ...prev,
-                                      totalParcelas: "",
-                                    }));
-                                  }
-                                }}
-                                placeholder="12"
-                                className={`h-7 text-xs ${
-                                  formErrors.totalParcelas
-                                    ? "border-rose-400 focus-visible:ring-rose-400"
-                                    : ""
-                                }`}
-                              />
-                              {formErrors.totalParcelas && (
-                                <p className="text-[10px] text-rose-400 mt-0.5">
-                                  {formErrors.totalParcelas}
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="space-y-1">
-                              <Label className="text-[10px] font-semibold text-foreground/60">
-                                Parcelas pagas
-                              </Label>
-                              <Input
-                                type="number"
-                                value={formData.parcelasPagas}
-                                onChange={(e) => {
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    parcelasPagas: e.target.value,
-                                  }));
-                                  if (formErrors.parcelasPagas) {
-                                    setFormErrors((prev) => ({
-                                      ...prev,
-                                      parcelasPagas: "",
-                                    }));
-                                  }
-                                }}
-                                placeholder="0"
-                                className={`h-7 text-xs ${
-                                  formErrors.parcelasPagas
-                                    ? "border-rose-400 focus-visible:ring-rose-400"
-                                    : ""
-                                }`}
-                              />
-                              {formErrors.parcelasPagas && (
-                                <p className="text-[10px] text-rose-400 mt-0.5">
-                                  {formErrors.parcelasPagas}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                            <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
-                              <div className="text-foreground/50 mb-0.5">
-                                Parcela atual
-                              </div>
-                              <div className="font-semibold text-cyan-400">
-                                {formData.parcelasPagas
-                                  ? Number(formData.parcelasPagas) + 1
-                                  : "-"}
-                              </div>
-                            </div>
-
-                            <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
-                              <div className="text-foreground/50 mb-0.5">
-                                Valor parcela
-                              </div>
-                              <div className="font-semibold text-purple-400">
-                                {formData.valor && formData.totalParcelas
-                                  ? `R$ ${(
-                                      Number(formData.valor) /
-                                      Number(formData.totalParcelas)
-                                    ).toFixed(2)}`
-                                  : "-"}
-                              </div>
-                            </div>
-
-                            <div className="p-1.5 rounded bg-background/60 border border-foreground/5">
-                              <div className="text-foreground/50 mb-0.5">
-                                Data final
-                              </div>
-                              <div className="font-semibold text-pink-400">
-                                {formData.dataDaCompra && formData.totalParcelas
-                                  ? new Date(
-                                      new Date(formData.dataDaCompra).setMonth(
-                                        new Date(
-                                          formData.dataDaCompra
-                                        ).getMonth() +
-                                          Number(formData.totalParcelas)
-                                      )
-                                    ).toLocaleDateString("pt-BR", {
-                                      month: "2-digit",
-                                      year: "2-digit",
-                                    })
-                                  : "-"}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between p-2 rounded-lg bg-foreground/[0.02] border border-foreground/5">
-                        <Label className="text-xs font-semibold text-foreground/70">
-                          Recorrente?
-                        </Label>
-                        <Switch
-                          checked={formData.recorrente}
-                          onCheckedChange={(checked) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              recorrente: checked,
-                            }))
-                          }
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="shrink-0 p-3 border-t border-foreground/10 bg-background">
-                <Button
-                  className={`w-full h-10 text-sm font-semibold ${
-                    formData.tipo === "entrada"
-                      ? "bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600"
-                      : "bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600"
-                  }`}
-                  onClick={handleSubmit}
-                >
-                  {editingTransaction
-                    ? "Salvar Alterações"
-                    : formData.tipo === "entrada"
-                    ? "Registrar Entrada"
-                    : "Salvar Transação"}
-                </Button>
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
-
-        {/* GRÁFICO DE BARRAS VERTICAL SIMPLES */}
-        <div className="px-3 py-2 border-b border-foreground/5">
-          <div className="flex items-end justify-center gap-1 h-16">
-            {visibleMonths.map((m, idx) => (
-              <div
-                key={`${m.year}-${m.month}`}
-                className="flex flex-col items-center gap-1 flex-1 max-w-[60px]"
-              >
-                {/* Barra vertical */}
-                <div className="w-full h-10 flex items-end">
-                  <div
-                    className={`w-full rounded-t transition-all duration-300 ${
-                      m.isCurrent
-                        ? "bg-gradient-to-t from-cyan-500 to-purple-500 shadow-lg shadow-cyan-500/30"
-                        : "bg-foreground/10"
-                    }`}
-                    style={{ height: `${Math.max(m.percent, 4)}%` }}
-                  />
-                </div>
-                {/* Label MM/AA */}
-                <span
-                  className={`text-[9px] font-medium ${
-                    m.isCurrent ? "text-cyan-400" : "text-foreground/40"
-                  }`}
-                >
-                  {m.label}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* NAVEGAÇÃO POR MÊS */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-foreground/5 bg-background/40">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => navigateMonth(-1)}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <div className="text-center">
-            <div className="text-sm font-bold text-foreground">
-              {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-            </div>
-            <div className="text-[10px] text-foreground/50">
-              Saldo: R${" "}
-              {totalMensal.toLocaleString("pt-BR", {
-                minimumFractionDigits: 2,
-              })}
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => navigateMonth(1)}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {/* FILTROS */}
-        <div className="px-3 py-2 border-b border-foreground/5 space-y-2">
-          {/* Busca */}
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-foreground/40" />
-            <Input
-              placeholder="Buscar transação..."
-              value={filters.busca}
-              onChange={(e) =>
-                setFilters({ ...filters, busca: e.target.value })
-              }
-              className="h-8 pl-7 text-xs bg-background/60 border-foreground/10"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs bg-card/50 border-foreground/10 hover:bg-card hover:border-cyan-500/30 shrink-0"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 mr-1" />
-                  Filtros
-                  {(filters.tipo !== "todos" ||
-                    filters.categoria !== "todas" ||
-                    filters.recorrente !== null ||
-                    filters.parcelado !== null) && (
-                    <Badge className="ml-1.5 h-4 px-1.5 text-[9px] bg-cyan-500/20 text-cyan-400 border-cyan-500/30">
-                      {
-                        [
-                          filters.tipo !== "todos",
-                          filters.categoria !== "todas",
-                          filters.recorrente !== null,
-                          filters.parcelado !== null,
-                        ].filter(Boolean).length
-                      }
-                    </Badge>
-                  )}
-                </Button>
-              </SheetTrigger>
-              <SheetContent
-                side="bottom"
-                className="h-[75vh] bg-background/95 backdrop-blur-xl border-t border-foreground/10 px-4"
-              >
-                <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                  <div className="absolute top-0 left-1/4 w-48 h-48 bg-cyan-500/5 rounded-full blur-3xl" />
-                  <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-purple-500/5 rounded-full blur-3xl" />
-                </div>
-
-                <div className="relative z-10 h-full flex flex-col">
-                  <SheetHeader className="pb-4 border-b border-foreground/10">
-                    <SheetTitle className="text-lg font-bold bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                      Filtros Avançados
-                    </SheetTitle>
-                    <p className="text-xs text-foreground/50 mt-1">
-                      Refine sua busca de transações
-                    </p>
-                  </SheetHeader>
-
-                  <div className="flex-1 overflow-y-auto py-6 space-y-6 px-1">
-                    {/* Tipo de Transação */}
-                    <div className="space-y-3">
-                      <Label className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
-                        <div className="w-1 h-4 rounded-full bg-gradient-to-b from-cyan-500 to-purple-500" />
-                        Tipo de Transação
-                      </Label>
-                      <Select
-                        value={filters.tipo}
-                        onValueChange={(value) =>
-                          setFilters((prev) => ({ ...prev, tipo: value }))
-                        }
-                      >
-                        <SelectTrigger className="h-11 bg-foreground/5 backdrop-blur border-foreground/10 hover:border-cyan-500/30 transition-all">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="todos">
-                            Todas as transações
-                          </SelectItem>
-                          <SelectItem value="entrada">
-                            <div className="flex items-center gap-2">
-                              <ArrowUpCircle className="w-4 h-4 text-emerald-400" />
-                              Apenas Entradas
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="saida">
-                            <div className="flex items-center gap-2">
-                              <ArrowDownCircle className="w-4 h-4 text-rose-400" />
-                              Apenas Saídas
-                            </div>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    {/* Categoria */}
-                    <div className="space-y-3">
-                      <Label className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
-                        <div className="w-1 h-4 rounded-full bg-gradient-to-b from-purple-500 to-pink-500" />
-                        Categoria
-                      </Label>
-                      <Select
-                        value={filters.categoria}
-                        onValueChange={(value) =>
-                          setFilters((prev) => ({ ...prev, categoria: value }))
-                        }
-                      >
-                        <SelectTrigger className="h-11 bg-foreground/5 backdrop-blur border-foreground/10 hover:border-purple-500/30 transition-all">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="todas">
-                            Todas as categorias
-                          </SelectItem>
-                          <SelectItem value="alimentacao">
-                            🍽️ Alimentação
-                          </SelectItem>
-                          <SelectItem value="transporte">
-                            🚗 Transporte
-                          </SelectItem>
-                          <SelectItem value="moradia">🏠 Moradia</SelectItem>
-                          <SelectItem value="lazer">🎮 Lazer</SelectItem>
-                          <SelectItem value="saude">❤️ Saúde</SelectItem>
-                          <SelectItem value="educacao">🎓 Educação</SelectItem>
-                          <SelectItem value="salario">💼 Salário</SelectItem>
-                          <SelectItem value="freelance">
-                            💼 Freelance
-                          </SelectItem>
-                          <SelectItem value="outros">⚙️ Outros</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    {/* Filtros rápidos */}
-                    <div className="space-y-3">
-                      <Label className="text-xs font-bold text-foreground uppercase tracking-wide flex items-center gap-2">
-                        <div className="w-1 h-4 rounded-full bg-gradient-to-b from-pink-500 to-rose-500" />
-                        Filtros Rápidos
-                      </Label>
-                      <div className="grid grid-cols-2 gap-3">
-                        <button
-                          onClick={() =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              recorrente:
-                                prev.recorrente === true ? null : true,
-                            }))
-                          }
-                          className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                            filters.recorrente === true
-                              ? "bg-gradient-to-br from-cyan-500/20 to-purple-500/10 border-cyan-500/50 shadow-lg shadow-cyan-500/10"
-                              : "bg-foreground/5 border-foreground/10 hover:border-foreground/20"
-                          }`}
-                        >
-                          <Repeat
-                            className={`w-5 h-5 ${
-                              filters.recorrente === true
-                                ? "text-cyan-400"
-                                : "text-foreground/40"
-                            }`}
-                          />
-                          <span
-                            className={`text-xs font-semibold ${
-                              filters.recorrente === true
-                                ? "text-cyan-400"
-                                : "text-foreground/60"
-                            }`}
-                          >
-                            Recorrente
-                          </span>
-                        </button>
-
-                        <button
-                          onClick={() =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              parcelado: prev.parcelado === true ? null : true,
-                            }))
-                          }
-                          className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                            filters.parcelado === true
-                              ? "bg-gradient-to-br from-purple-500/20 to-pink-500/10 border-purple-500/50 shadow-lg shadow-purple-500/10"
-                              : "bg-foreground/5 border-foreground/10 hover:border-foreground/20"
-                          }`}
-                        >
-                          <Badge
-                            className={`${
-                              filters.parcelado === true
-                                ? "bg-purple-500/30 text-purple-300 border-purple-500/30"
-                                : "bg-foreground/10 text-foreground/40 border-foreground/10"
-                            }`}
-                          >
-                            12x
-                          </Badge>
-                          <span
-                            className={`text-xs font-semibold ${
-                              filters.parcelado === true
-                                ? "text-purple-400"
-                                : "text-foreground/60"
-                            }`}
-                          >
-                            Parcelado
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Botões de ação */}
-                  <div className="flex gap-3 pt-4 border-t border-foreground/10">
-                    <Button
-                      variant="outline"
-                      className="flex-1 h-11 text-sm border-foreground/10 hover:bg-foreground/5 bg-transparent"
-                      onClick={() => {
-                        setFilters({
-                          tipo: "todos",
-                          categoria: "todas",
-                          recorrente: null,
-                          parcelado: null,
-                          busca: "",
-                        });
-                      }}
-                    >
-                      Limpar Tudo
-                    </Button>
-                    <Button
-                      className="flex-1 h-11 text-sm font-semibold bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600"
-                      onClick={() => setFiltersOpen(false)}
-                    >
-                      Aplicar Filtros
-                    </Button>
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
-
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 shrink-0"
-                onClick={clearFilters}
-              >
-                <X className="w-3.5 h-3.5 mr-1" />
-                Limpar
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* LISTA DE TRANSAÇÕES */}
-        <div className="flex-1 overflow-y-auto px-3 py-2">
-          {transacoesFiltradas.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="w-16 h-16 rounded-full bg-foreground/5 flex items-center justify-center mb-3">
-                <Search className="w-7 h-7 text-foreground/30" />
-              </div>
-              <p className="text-sm font-semibold text-foreground/70">
-                Nenhuma transação encontrada com os filtros atuais
-              </p>
-              <p className="text-xs text-foreground/40 mt-1">
-                Tente ajustar os filtros ou adicionar uma nova transação
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {transacoesFiltradas.map((t) => {
-                const Icon = getCategoryIcon(t.categoria);
-                const color = getCategoryColor(t.categoria);
-                const isIncome = t.tipo === "entrada";
-
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => handleViewTransaction(t)}
-                    className="w-full text-left"
-                  >
-                    <Card
-                      className={`p-2 border transition-all hover:shadow-lg cursor-pointer ${
-                        isIncome
-                          ? "bg-gradient-to-br from-emerald-500/10 to-green-500/5 border-emerald-500/20 hover:border-emerald-500/40"
-                          : "bg-card/50 border-foreground/10 hover:border-cyan-500/30"
-                      }`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <div
-                          className={`w-8 h-8 rounded-lg bg-gradient-to-br ${
-                            isIncome ? "from-emerald-500 to-green-500" : color
-                          } flex items-center justify-center shrink-0 shadow-lg`}
-                        >
-                          {isIncome ? (
-                            <ArrowUpCircle className="w-4 h-4 text-white" />
-                          ) : (
-                            <Icon className="w-4 h-4 text-white" />
-                          )}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1">
-                              <div className="text-xs font-bold text-foreground truncate">
-                                {t.descricao}
-                              </div>
-                              <div className="text-[10px] text-foreground/50 mt-0.5">
-                                {isIncome && t.origem
-                                  ? t.origem
-                                  : categoriaLabels[t.categoria]}
-                                {t.tipoPagamento &&
-                                  ` • ${tipoLabels[t.tipoPagamento]}`}
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <div
-                                className={`text-sm font-bold ${
-                                  isIncome
-                                    ? "text-emerald-400"
-                                    : "text-foreground"
-                                }`}
-                              >
-                                {isIncome ? "+ " : ""}R$ {t.valor.toFixed(2)}
-                              </div>
-                              <div className="text-[9px] text-foreground/40 mt-0.5">
-                                {new Date(t.data).toLocaleDateString("pt-BR")}
-                              </div>
-                            </div>
-                          </div>
-
-                          {(t.parcelada || t.recorrente) && (
-                            <div className="flex items-center gap-1 mt-1.5">
-                              {t.parcelada && (
-                                <Badge className="h-4 px-1.5 text-[9px] bg-purple-500/20 text-purple-400 border-purple-500/30">
-                                  {t.parcelaAtual}/{t.totalParcelas}x
-                                </Badge>
-                              )}
-                              {t.recorrente && (
-                                <Badge className="h-4 px-1.5 text-[9px] bg-cyan-500/20 text-cyan-400 border-cyan-500/30 flex items-center gap-0.5">
-                                  <Repeat className="w-2.5 h-2.5" />
-                                  Recorrente
-                                </Badge>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </Card>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {/* MAIN CONTENT */}
+        <MainContent
+          currentMonth={currentMonth}
+          transactions={transacoesFiltradas}
+          totalMensal={totalMensal}
+          filters={filters}
+          onMonthChange={navigateMonth}
+          onFilterChange={setFilters}
+          onViewTransaction={handleViewTransaction}
+          onEditTransaction={handleEditTransaction}
+          onClearFilters={clearFilters}
+          hasActiveFilters={hasActiveFilters}
+          onOpenFilters={() => setFiltersOpen(true)}
+          isEmpty={isEmpty}
+        />
 
         {/* FOOTER */}
-        <div className="h-10 flex items-center justify-between px-3 border-t border-foreground/10 bg-background/60 backdrop-blur shrink-0">
-          <span className="text-[10px] text-foreground/50">
-            {transacoesFiltradas.length} transações
-          </span>
-          <span
-            className={`text-xs font-bold ${
-              totalMensal >= 0 ? "text-cyan-400" : "text-rose-400"
-            }`}
-          >
-            Total: R${" "}
-            {Math.abs(totalMensal).toLocaleString("pt-BR", {
-              minimumFractionDigits: 2,
-            })}
-          </span>
-        </div>
+        <Footer
+          transactionCount={transacoesFiltradas.length}
+          total={totalMensal}
+        />
+
+        {/* TRANSACTION FORM SHEET */}
+        <TransactionForm
+          isOpen={isNewTransactionOpen}
+          onOpenChange={(open: any) => {
+            setIsNewTransactionOpen(open);
+            if (!open) {
+              setSelectedTransaction(null);
+              setFormData({
+                tipo: "saida",
+                valor: "",
+                dataDaCompra: "",
+                descricao: "",
+                categoria: "",
+                tipoPagamento: "",
+                parcelada: false,
+                totalParcelas: "",
+                parcelasPagas: "0",
+                recorrente: false,
+                origem: "",
+              });
+              setFormErrors({});
+            }
+          }}
+          formData={formData}
+          formErrors={formErrors}
+          onFormDataChange={setFormData}
+          onFormErrorsChange={setFormErrors}
+          onSubmit={handleSubmit}
+          isEditing={!!selectedTransaction}
+          isMobile={isMobile}
+        />
+
+        {/* FILTERS SHEET */}
+        <FiltersSheet
+          isOpen={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          filters={filters}
+          onFiltersChange={setFilters}
+          onClearFilters={clearFilters}
+        />
       </div>
-
-      <Sheet open={detailViewOpen} onOpenChange={setDetailViewOpen}>
-        <SheetContent
-          side={isMobile ? "bottom" : "right"}
-          className={`${
-            isMobile ? "h-[90vh]" : "h-full"
-          } bg-background border-t border-foreground/10 flex flex-col p-0`}
-        >
-          <SheetHeader className="px-3 py-3 border-b border-foreground/10 shrink-0">
-            <SheetTitle className="text-sm font-bold">
-              {editingTransaction ? "Editar Transação" : "Nova Transação"}
-            </SheetTitle>
-          </SheetHeader>
-          <form onSubmit={handleSubmit} className="flex flex-col h-full">
-            <div className="flex-1 overflow-y-auto px-3 py-3">
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-semibold text-foreground/60">
-                      Valor{" "}
-                      {formErrors.valor && (
-                        <span className="text-rose-400">*</span>
-                      )}
-                    </Label>
-                    <div className="flex items-center gap-1">
-                      <span
-                        className={`text-sm font-semibold ${
-                          formData.tipo === "entrada"
-                            ? "text-emerald-400"
-                            : "text-cyan-400"
-                        }`}
-                      >
-                        R$
-                      </span>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={formData.valor}
-                        onChange={(e) => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            valor: e.target.value,
-                          }));
-                          setFormErrors((prev) => ({ ...prev, valor: "" }));
-                        }}
-                        className={`flex-1 h-8 text-xs ${
-                          formErrors.valor
-                            ? "border-rose-400 focus-visible:ring-rose-400"
-                            : ""
-                        }`}
-                        placeholder="0,00"
-                      />
-                    </div>
-                    {formErrors.valor && (
-                      <p className="text-[10px] text-rose-400">
-                        {formErrors.valor}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-semibold text-foreground/60">
-                      Data{" "}
-                      {formErrors.dataDaCompra && (
-                        <span className="text-rose-400">*</span>
-                      )}
-                    </Label>
-                    <Input
-                      type="date"
-                      value={formData.dataDaCompra}
-                      onChange={(e) => {
-                        setFormData((prev) => ({
-                          ...prev,
-                          dataDaCompra: e.target.value,
-                        }));
-                        setFormErrors((prev) => ({
-                          ...prev,
-                          dataDaCompra: "",
-                        }));
-                      }}
-                      className={`h-8 text-xs ${
-                        formErrors.dataDaCompra
-                          ? "border-rose-400 focus-visible:ring-rose-400"
-                          : ""
-                      }`}
-                    />
-                    {formErrors.dataDaCompra && (
-                      <p className="text-[10px] text-rose-400">
-                        {formErrors.dataDaCompra}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="px-3 py-3 border-t border-foreground/10 shrink-0">
-              <Button
-                type="submit"
-                disabled={createTransaction.isPending}
-                className="w-full bg-gradient-to-r from-cyan-500 to-purple-500"
-              >
-                {createTransaction.isPending
-                  ? "Salvando..."
-                  : editingTransaction
-                  ? "Atualizar Transação"
-                  : "Criar Transação"}
-              </Button>
-            </div>
-          </form>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }
