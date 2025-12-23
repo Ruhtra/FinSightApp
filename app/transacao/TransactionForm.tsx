@@ -29,6 +29,7 @@ interface TransactionFormProps {
     onSubmit: (e: React.FormEvent) => void;
     isEditing: boolean;
     isMobile: boolean;
+    isPending?: boolean; // Adicionar prop para estado de loading
 }
 
 export default function TransactionForm({
@@ -40,7 +41,8 @@ export default function TransactionForm({
     onFormErrorsChange,
     onSubmit,
     isEditing,
-    isMobile
+    isMobile,
+    isPending = false, // Valor padrão
 }: TransactionFormProps) {
     const handleInputChange = (field: keyof CreateTransactionFormInput, value: string | boolean) => {
         onFormDataChange({ ...formData, [field]: value });
@@ -85,20 +87,20 @@ export default function TransactionForm({
                                 type="button"
                                 onClick={() => handleInputChange("tipo", "saida")}
                                 className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${formData.tipo === "saida"
-                                        ? "bg-gradient-to-br from-rose-500/20 to-red-500/10 border-rose-500/50"
-                                        : "bg-foreground/[0.02] border-foreground/5"
+                                    ? "bg-gradient-to-br from-rose-500/20 to-red-500/10 border-rose-500/50"
+                                    : "bg-foreground/[0.02] border-foreground/5"
                                     }`}
                             >
                                 <ArrowDownCircle
                                     className={`w-5 h-5 ${formData.tipo === "saida"
-                                            ? "text-rose-400"
-                                            : "text-foreground/40"
+                                        ? "text-rose-400"
+                                        : "text-foreground/40"
                                         }`}
                                 />
                                 <span
                                     className={`text-sm font-semibold ${formData.tipo === "saida"
-                                            ? "text-rose-400"
-                                            : "text-foreground/60"
+                                        ? "text-rose-400"
+                                        : "text-foreground/60"
                                         }`}
                                 >
                                     Saída
@@ -109,20 +111,20 @@ export default function TransactionForm({
                                 type="button"
                                 onClick={() => handleInputChange("tipo", "entrada")}
                                 className={`flex items-center justify-center gap-2 p-3 rounded-lg border transition-all ${formData.tipo === "entrada"
-                                        ? "bg-gradient-to-br from-emerald-500/20 to-green-500/10 border-emerald-500/50"
-                                        : "bg-foreground/[0.02] border-foreground/5"
+                                    ? "bg-gradient-to-br from-emerald-500/20 to-green-500/10 border-emerald-500/50"
+                                    : "bg-foreground/[0.02] border-foreground/5"
                                     }`}
                             >
                                 <ArrowUpCircle
                                     className={`w-5 h-5 ${formData.tipo === "entrada"
-                                            ? "text-emerald-400"
-                                            : "text-foreground/40"
+                                        ? "text-emerald-400"
+                                        : "text-foreground/40"
                                         }`}
                                 />
                                 <span
                                     className={`text-sm font-semibold ${formData.tipo === "entrada"
-                                            ? "text-emerald-400"
-                                            : "text-foreground/60"
+                                        ? "text-emerald-400"
+                                        : "text-foreground/60"
                                         }`}
                                 >
                                     Entrada
@@ -139,8 +141,8 @@ export default function TransactionForm({
                                 <div className="flex items-center gap-1">
                                     <span
                                         className={`text-sm font-semibold ${formData.tipo === "entrada"
-                                                ? "text-emerald-400"
-                                                : "text-cyan-400"
+                                            ? "text-emerald-400"
+                                            : "text-cyan-400"
                                             }`}
                                     >
                                         R$
@@ -152,9 +154,10 @@ export default function TransactionForm({
                                         onChange={(e) => handleInputChange("valor", e.target.value)}
                                         placeholder="0,00"
                                         className={`h-7 text-xs flex-1 ${formErrors.valor
-                                                ? "border-rose-400 focus-visible:ring-rose-400"
-                                                : ""
+                                            ? "border-rose-400 focus-visible:ring-rose-400"
+                                            : ""
                                             }`}
+                                        disabled={isPending}
                                     />
                                 </div>
                                 {formErrors.valor && (
@@ -171,10 +174,11 @@ export default function TransactionForm({
                                     value={formData.dataDaCompra}
                                     onChange={(e) => handleInputChange("dataDaCompra", e.target.value)}
                                     className={`h-7 text-xs ${formErrors.dataDaCompra
-                                            ? "border-rose-400 focus-visible:ring-rose-400"
-                                            : ""
+                                        ? "border-rose-400 focus-visible:ring-rose-400"
+                                        : ""
                                         }`}
                                     required
+                                    disabled={isPending}
                                 />
                                 {formErrors.dataDaCompra && (
                                     <p className="text-[10px] text-rose-400 mt-0.5">{formErrors.dataDaCompra}</p>
@@ -193,9 +197,10 @@ export default function TransactionForm({
                                 onChange={(e) => handleInputChange("descricao", e.target.value)}
                                 placeholder="Ex: Salário, Supermercado, etc"
                                 className={`h-7 text-xs ${formErrors.descricao
-                                        ? "border-rose-400 focus-visible:ring-rose-400"
-                                        : ""
+                                    ? "border-rose-400 focus-visible:ring-rose-400"
+                                    : ""
                                     }`}
+                                disabled={isPending}
                             />
                             {formErrors.descricao && (
                                 <p className="text-[10px] text-rose-400 mt-0.5">{formErrors.descricao}</p>
@@ -212,11 +217,12 @@ export default function TransactionForm({
                                 <Select
                                     value={formData.origem}
                                     onValueChange={(v) => handleSelectChange("origem", v)}
+                                    disabled={isPending}
                                 >
                                     <SelectTrigger
                                         className={`h-7 text-xs ${formErrors.origem
-                                                ? "border-rose-400 focus:ring-rose-400"
-                                                : ""
+                                            ? "border-rose-400 focus:ring-rose-400"
+                                            : ""
                                             }`}
                                     >
                                         <SelectValue placeholder="Selecione a origem" />
@@ -245,11 +251,12 @@ export default function TransactionForm({
                                     <Select
                                         value={formData.categoria}
                                         onValueChange={(v) => handleSelectChange("categoria", v)}
+                                        disabled={isPending}
                                     >
                                         <SelectTrigger
                                             className={`h-7 text-xs ${formErrors.categoria
-                                                    ? "border-rose-400 focus:ring-rose-400"
-                                                    : ""
+                                                ? "border-rose-400 focus:ring-rose-400"
+                                                : ""
                                                 }`}
                                         >
                                             <SelectValue placeholder="Selecione" />
@@ -276,11 +283,12 @@ export default function TransactionForm({
                                     <Select
                                         value={formData.tipoPagamento}
                                         onValueChange={(v) => handleSelectChange("tipoPagamento", v)}
+                                        disabled={isPending}
                                     >
                                         <SelectTrigger
                                             className={`h-7 text-xs ${formErrors.tipoPagamento
-                                                    ? "border-rose-400 focus:ring-rose-400"
-                                                    : ""
+                                                ? "border-rose-400 focus:ring-rose-400"
+                                                : ""
                                                 }`}
                                         >
                                             <SelectValue placeholder="Selecione" />
@@ -311,6 +319,7 @@ export default function TransactionForm({
                                     <Switch
                                         checked={formData.parcelada}
                                         onCheckedChange={(checked) => handleInputChange("parcelada", checked)}
+                                        disabled={isPending}
                                     />
                                 </div>
 
@@ -327,9 +336,10 @@ export default function TransactionForm({
                                                     onChange={(e) => handleInputChange("totalParcelas", e.target.value)}
                                                     placeholder="12"
                                                     className={`h-7 text-xs ${formErrors.totalParcelas
-                                                            ? "border-rose-400 focus-visible:ring-rose-400"
-                                                            : ""
+                                                        ? "border-rose-400 focus-visible:ring-rose-400"
+                                                        : ""
                                                         }`}
+                                                    disabled={isPending}
                                                 />
                                                 {formErrors.totalParcelas && (
                                                     <p className="text-[10px] text-rose-400 mt-0.5">
@@ -348,9 +358,10 @@ export default function TransactionForm({
                                                     onChange={(e) => handleInputChange("parcelasPagas", e.target.value)}
                                                     placeholder="0"
                                                     className={`h-7 text-xs ${formErrors.parcelasPagas
-                                                            ? "border-rose-400 focus-visible:ring-rose-400"
-                                                            : ""
+                                                        ? "border-rose-400 focus-visible:ring-rose-400"
+                                                        : ""
                                                         }`}
+                                                    disabled={isPending}
                                                 />
                                                 {formErrors.parcelasPagas && (
                                                     <p className="text-[10px] text-rose-400 mt-0.5">
@@ -402,6 +413,7 @@ export default function TransactionForm({
                                     <Switch
                                         checked={formData.recorrente}
                                         onCheckedChange={(checked) => handleInputChange("recorrente", checked)}
+                                        disabled={isPending}
                                     />
                                 </div>
                             </>
@@ -412,10 +424,11 @@ export default function TransactionForm({
                 <div className="shrink-0 p-3 border-t border-foreground/10 bg-background">
                     <Button
                         className={`w-full h-10 text-sm font-semibold ${formData.tipo === "entrada"
-                                ? "bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600"
-                                : "bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600"
+                            ? "bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600"
+                            : "bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600"
                             }`}
                         onClick={onSubmit}
+                        disabled={isPending}
                     >
                         {isEditing
                             ? "Salvar Alterações"

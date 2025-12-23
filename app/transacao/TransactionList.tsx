@@ -1,22 +1,7 @@
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { categoriaIcons, categoriaColors, categoriaLabels, tipoLabels } from "./page";
-
-interface Transaction {
-    id: string;
-    tipo: "entrada" | "saida";
-    valor: number;
-    data: string;
-    descricao: string;
-    categoria: string;
-    tipoPagamento: string;
-    parcelada: boolean;
-    parcelaAtual?: number;
-    totalParcelas?: number;
-    recorrente: boolean;
-    origem?: string;
-}
+import { categoriaIcons, categoriaColors, categoriaLabels, tipoLabels, Transaction } from "./page";
 
 interface TransactionListProps {
     transactions: Transaction[];
@@ -60,8 +45,8 @@ export default function TransactionList({
                     >
                         <Card
                             className={`p-2 border transition-all hover:shadow-lg cursor-pointer ${isIncome
-                                ? "bg-gradient-to-br from-emerald-500/10 to-green-500/5 border-emerald-500/20 hover:border-emerald-500/40"
-                                : "bg-card/50 border-foreground/10 hover:border-cyan-500/30"
+                                    ? "bg-gradient-to-br from-emerald-500/10 to-green-500/5 border-emerald-500/20 hover:border-emerald-500/40"
+                                    : "bg-card/50 border-foreground/10 hover:border-cyan-500/30"
                                 }`}
                         >
                             <div className="flex items-start gap-2">
@@ -95,8 +80,8 @@ export default function TransactionList({
                                         <div className="text-right shrink-0">
                                             <div
                                                 className={`text-sm font-bold ${isIncome
-                                                    ? "text-emerald-400"
-                                                    : "text-foreground"
+                                                        ? "text-emerald-400"
+                                                        : "text-foreground"
                                                     }`}
                                             >
                                                 {isIncome ? "+ " : ""}R$ {t.valor.toFixed(2)}

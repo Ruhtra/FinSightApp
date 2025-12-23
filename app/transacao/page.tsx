@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useCreateTransaction, useTransactions } from "@/hooks/useTransactions";
+import { useCreateTransaction, useUpdateTransaction, useTransactions } from "@/hooks/useTransactions"; // Adicionar useUpdateTransaction
 import {
   convertFormToCreateInput,
   type CreateTransactionFormInput,
@@ -23,9 +23,10 @@ import MainContent from "./MainContent";
 import Footer from "./Footer";
 import TransactionForm from "./TransactionForm";
 import FiltersSheet from "./FilterSheet";
+import TransactionDetailSheet from "./TransactionDetailSheet";
 
 // Tipos
-interface Transaction {
+export interface Transaction {
   id: string;
   tipo: "entrada" | "saida";
   valor: number;
@@ -47,6 +48,31 @@ interface Filters {
   parcelado: boolean | null;
   busca: string;
 }
+
+// Tipos
+export interface Transaction {
+  id: string;
+  tipo: "entrada" | "saida";
+  valor: number;
+  data: string;
+  descricao: string;
+  categoria: string;
+  tipoPagamento: string;
+  parcelada: boolean;
+  parcelaAtual?: number;
+  totalParcelas?: number;
+  recorrente: boolean;
+  origem?: string;
+}
+
+interface Filters {
+  tipo: string;
+  categoria: string;
+  recorrente: boolean | null;
+  parcelado: boolean | null;
+  busca: string;
+}
+
 
 // Mapeamentos
 export const categoriaIcons: Record<string, React.ElementType> = {
@@ -135,7 +161,7 @@ export const tipoLabels: Record<string, string> = {
   transferencia: "Transferência",
 };
 
-// Função para converter dados da API
+// Função para converter dados da API para o formato do frontend
 export function convertApiTransactionToFrontend(apiTransaction: any): Transaction {
   return {
     id: apiTransaction.id,
@@ -155,6 +181,7 @@ export function convertApiTransactionToFrontend(apiTransaction: any): Transactio
 
 function TransacaoPageContent() {
   const createTransaction = useCreateTransaction();
+  const updateTransaction = useUpdateTransaction(); // Adicionar hook de update
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const hasAppliedFilters = useRef(false);
@@ -173,6 +200,8 @@ function TransacaoPageContent() {
   const [isNewTransactionOpen, setIsNewTransactionOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+  const [detailViewOpen, setDetailViewOpen] = useState(false);
+  const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null); // Novo estado para controlar o ID da transação sendo editada
 
   // Dados do formulário
   const [formData, setFormData] = useState<CreateTransactionFormInput>({
@@ -305,9 +334,34 @@ function TransacaoPageContent() {
   // Função para visualizar transação
   const handleViewTransaction = (transaction: Transaction) => {
     setSelectedTransaction(transaction);
+    setDetailViewOpen(true);
   };
 
-  // Função para editar transação
+  // Função para editar transação a partir dos detalhes
+  const handleEditFromDetail = () => {
+    if (!selectedTransaction) return;
+
+    setFormData({
+      tipo: selectedTransaction.tipo,
+      valor: selectedTransaction.valor.toString(),
+      dataDaCompra: selectedTransaction.data,
+      descricao: selectedTransaction.descricao,
+      categoria: selectedTransaction.categoria,
+      tipoPagamento: selectedTransaction.tipoPagamento,
+      parcelada: selectedTransaction.parcelada,
+      totalParcelas: selectedTransaction.totalParcelas?.toString() || "",
+      parcelasPagas: selectedTransaction.parcelaAtual
+        ? (selectedTransaction.parcelaAtual - 1).toString()
+        : "0",
+      recorrente: selectedTransaction.recorrente,
+      origem: selectedTransaction.origem || "",
+    });
+    setEditingTransactionId(selectedTransaction.id); // Setar o ID da transação sendo editada
+    setDetailViewOpen(false);
+    setIsNewTransactionOpen(true);
+  };
+
+  // Função para editar transação diretamente da lista
   const handleEditTransaction = (transaction: Transaction) => {
     setFormData({
       tipo: transaction.tipo,
@@ -325,6 +379,7 @@ function TransacaoPageContent() {
       origem: transaction.origem || "",
     });
     setSelectedTransaction(transaction);
+    setEditingTransactionId(transaction.id); // Setar o ID da transação sendo editada
     setIsNewTransactionOpen(true);
   };
 
@@ -348,8 +403,21 @@ function TransacaoPageContent() {
 
     try {
       const transactionData = convertFormToCreateInput(validationResult.data);
-      await createTransaction.mutateAsync(transactionData);
 
+      if (editingTransactionId) {
+        // Modo edição: usar updateTransaction
+        await updateTransaction.mutateAsync({
+          id: editingTransactionId,
+          data: transactionData,
+        });
+        console.log("Transação atualizada com sucesso");
+      } else {
+        // Modo criação: usar createTransaction
+        await createTransaction.mutateAsync(transactionData);
+        console.log("Transação criada com sucesso");
+      }
+
+      // Limpar formulário e estados
       setFormData({
         tipo: "saida",
         valor: "",
@@ -364,13 +432,14 @@ function TransacaoPageContent() {
         origem: "",
       });
       setSelectedTransaction(null);
+      setEditingTransactionId(null); // Limpar o ID de edição
       setIsNewTransactionOpen(false);
     } catch (error) {
-      console.error("Error creating transaction:", error);
+      console.error("Error processing transaction:", error);
       alert(
         error instanceof Error
           ? error.message
-          : "Erro ao criar transação. Tente novamente."
+          : "Erro ao processar transação. Tente novamente."
       );
     }
   };
@@ -461,6 +530,7 @@ function TransacaoPageContent() {
             setIsNewTransactionOpen(open);
             if (!open) {
               setSelectedTransaction(null);
+              setEditingTransactionId(null); // Limpar o ID de edição ao fechar
               setFormData({
                 tipo: "saida",
                 valor: "",
@@ -482,8 +552,9 @@ function TransacaoPageContent() {
           onFormDataChange={setFormData}
           onFormErrorsChange={setFormErrors}
           onSubmit={handleSubmit}
-          isEditing={!!selectedTransaction}
+          isEditing={!!editingTransactionId} // Usar o estado editingTransactionId para controlar se está editando
           isMobile={isMobile}
+        // isPending={createTransaction.isPending || updateTransaction.isPending} // Adicionar estado de loading
         />
 
         {/* FILTERS SHEET */}
@@ -493,6 +564,15 @@ function TransacaoPageContent() {
           filters={filters}
           onFiltersChange={setFilters}
           onClearFilters={clearFilters}
+        />
+
+        {/* TRANSACTION DETAIL SHEET */}
+        <TransactionDetailSheet
+          isOpen={detailViewOpen}
+          onOpenChange={setDetailViewOpen}
+          transaction={selectedTransaction}
+          onEdit={handleEditFromDetail}
+          isMobile={isMobile}
         />
       </div>
     </div>

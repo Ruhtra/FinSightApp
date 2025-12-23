@@ -171,10 +171,147 @@ export const createTransactionFormSchema = z
     }
   );
 
+// Schema para atualização (todos os campos opcionais)
+export const updateTransactionSchema = z
+  .object({
+    tipo: TransactionTypeEnum.optional(),
+    valor: z
+      .number()
+      .positive("Valor deve ser maior que zero")
+      .max(999999999.99, "Valor muito alto")
+      .optional(),
+    data: z.string().datetime("Data inválida").or(z.date()).optional(),
+    descricao: z
+      .string()
+      .min(1, "Descrição não pode estar vazia")
+      .max(255, "Descrição muito longa")
+      .optional(),
+    categoria: TransactionCategoryEnum.optional(),
+    tipoPagamento: PaymentTypeEnum.optional(),
+    parcelada: z.boolean().optional(),
+    parcelaAtual: z.number().int().positive().optional().nullable(),
+    totalParcelas: z.number().int().positive().optional().nullable(),
+    recorrente: z.boolean().optional(),
+    origem: z.string().max(255).optional().nullable(),
+  })
+  .refine(
+    (data) => {
+      // Se parcelada é true e totalParcelas/parcelaAtual foram fornecidos, validar
+      if (data.parcelada === true) {
+        if (!!data.totalParcelas && !!data.parcelaAtual) {
+          // Validar apenas se ambos foram fornecidos
+          return data.totalParcelas > 0 && data.parcelaAtual > 0;
+        }
+      }
+      return true;
+    },
+    {
+      message:
+        "Quando a transação é parcelada, totalParcelas e parcelaAtual são obrigatórios",
+      path: ["parcelada"],
+    }
+  )
+  .refine(
+    (data) => {
+      // parcelaAtual não pode ser maior que totalParcelas
+      if (
+        data.parcelaAtual &&
+        data.totalParcelas &&
+        data.parcelaAtual > data.totalParcelas
+      ) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "Parcela atual não pode ser maior que o total de parcelas",
+      path: ["parcelaAtual"],
+    }
+  )
+  .refine(
+    (data) => {
+      // Validar categorias de entrada vs saída apenas se ambos foram fornecidos
+      if (data.tipo && data.categoria) {
+        const categoriasEntrada = [
+          "SALARIO",
+          "FREELANCE",
+          "INVESTIMENTOS",
+          "OUTRAS_ENTRADAS",
+        ];
+        const categoriasSaida = [
+          "ALIMENTACAO",
+          "TRANSPORTE",
+          "MORADIA",
+          "LAZER",
+          "SAUDE",
+          "EDUCACAO",
+          "OUTROS",
+        ];
+
+        if (data.tipo === "ENTRADA") {
+          return categoriasEntrada.includes(data.categoria);
+        } else if (data.tipo === "SAIDA") {
+          return categoriasSaida.includes(data.categoria);
+        }
+      }
+      return true;
+    },
+    {
+      message: "Categoria não é compatível com o tipo de transação",
+      path: ["categoria"],
+    }
+  );
+
+// Schema para update no frontend (valores em string que serão convertidos)
+export const updateTransactionFormSchema = z
+  .object({
+    tipo: z.enum(["entrada", "saida"]).optional(),
+    valor: z.string().optional(),
+    dataDaCompra: z.string().optional(),
+    descricao: z.string().min(1, "Descrição é obrigatória").max(255).optional(),
+    categoria: z.string().optional(),
+    tipoPagamento: z.string().optional(),
+    parcelada: z.boolean().optional(),
+    totalParcelas: z.string().optional(),
+    parcelasPagas: z.string().optional(),
+    recorrente: z.boolean().optional(),
+    origem: z.string().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.valor) {
+        const valor = Number.parseFloat(data.valor);
+        return !isNaN(valor) && valor > 0;
+      }
+      return true;
+    },
+    {
+      message: "Valor deve ser um número maior que zero",
+      path: ["valor"],
+    }
+  )
+  .refine(
+    (data) => {
+      if (data.parcelada === true && data.totalParcelas) {
+        const totalParcelas = Number.parseInt(data.totalParcelas || "0");
+        return totalParcelas > 0;
+      }
+      return true;
+    },
+    {
+      message: "Total de parcelas deve ser maior que zero",
+      path: ["totalParcelas"],
+    }
+  );
+
 // Tipos TypeScript inferidos
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type CreateTransactionFormInput = z.infer<
   typeof createTransactionFormSchema
+>;
+export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
+export type UpdateTransactionFormInput = z.infer<
+  typeof updateTransactionFormSchema
 >;
 
 // Função helper para converter do formulário para o schema de criação
@@ -209,6 +346,72 @@ export function convertFormToCreateInput(
     recorrente: formData.recorrente,
     origem: formData.origem || null,
   };
+}
+
+// Função helper para converter do formulário para o schema de update
+export function convertFormToUpdateInput(
+  formData: UpdateTransactionFormInput
+): UpdateTransactionInput {
+  const updateData: UpdateTransactionInput = {};
+
+  if (formData.tipo !== undefined) {
+    updateData.tipo = formData.tipo.toUpperCase() as "ENTRADA" | "SAIDA";
+  }
+
+  if (formData.valor !== undefined) {
+    updateData.valor = Number.parseFloat(formData.valor);
+  }
+
+  if (formData.dataDaCompra !== undefined) {
+    updateData.data = new Date(formData.dataDaCompra).toISOString();
+  }
+
+  if (formData.descricao !== undefined) {
+    updateData.descricao = formData.descricao;
+  }
+
+  if (formData.categoria !== undefined) {
+    updateData.categoria = formData.categoria.toUpperCase() as "ALIMENTACAO" | "TRANSPORTE";
+  }
+
+  if (formData.tipoPagamento !== undefined) {
+    updateData.tipoPagamento = formData.tipoPagamento.toUpperCase() as
+      | "DINHEIRO"
+      | "CARTAO_CREDITO"
+      | "CARTAO_DEBITO"
+      | "TRANSFERENCIA"
+      | "BOLETO"
+      | "PIX"
+      | "RECORRENTE"
+      | "FIXO"
+      | "UNICO";
+  }
+
+  if (formData.parcelada !== undefined) {
+    updateData.parcelada = formData.parcelada;
+
+    if (formData.parcelada) {
+      if (formData.totalParcelas !== undefined) {
+        updateData.totalParcelas = Number.parseInt(formData.totalParcelas);
+      }
+      if (formData.parcelasPagas !== undefined) {
+        updateData.parcelaAtual = Number.parseInt(formData.parcelasPagas) + 1;
+      }
+    } else {
+      updateData.totalParcelas = null;
+      updateData.parcelaAtual = null;
+    }
+  }
+
+  if (formData.recorrente !== undefined) {
+    updateData.recorrente = formData.recorrente;
+  }
+
+  if (formData.origem !== undefined) {
+    updateData.origem = formData.origem || null;
+  }
+
+  return updateData;
 }
 
 // Mensagens de erro personalizadas em português

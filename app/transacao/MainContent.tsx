@@ -5,21 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import TransactionChart from "./TransactionChart";
 import TransactionList from "./TransactionList";
-
-interface Transaction {
-    id: string;
-    tipo: "entrada" | "saida";
-    valor: number;
-    data: string;
-    descricao: string;
-    categoria: string;
-    tipoPagamento: string;
-    parcelada: boolean;
-    parcelaAtual?: number;
-    totalParcelas?: number;
-    recorrente: boolean;
-    origem?: string;
-}
+import { Transaction } from "./page";
 
 interface Filters {
     tipo: string;

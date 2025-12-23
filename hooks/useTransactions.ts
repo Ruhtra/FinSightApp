@@ -4,6 +4,7 @@ import { TransactionResponseDTO } from "@/lib/dto/transaction.dto";
 import {
   CreateTransactionInput,
   createTransactionSchema,
+  UpdateTransactionInput,
 } from "@/lib/schemas/transaction.schema";
 
 interface FetchTransactionsParams {
@@ -94,6 +95,44 @@ export function useCreateTransaction() {
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || "Erro ao criar transação");
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      // Invalidar queries para refetch automático
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    },
+  });
+}
+
+
+
+export function useUpdateTransaction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: UpdateTransactionInput }) => {
+      // Validar no frontend antes de enviar
+      const validationResult = createTransactionSchema.safeParse(data);
+
+      if (!validationResult.success) {
+        throw new Error(
+          validationResult.error.errors[0]?.message || "Dados inválidos"
+        );
+      }
+
+      const response = await fetch(`/api/transactions/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(validationResult.data),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Erro ao atualizar transação");
       }
 
       return response.json();
